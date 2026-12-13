@@ -59,11 +59,22 @@
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
+  --color-card-base: var(--card-base);
   --color-lime: var(--lime);
   --color-zalo: var(--zalo);
   --color-zalo-foreground: var(--zalo-foreground);
   --color-zalo-soft: var(--zalo-soft);
+  --color-source-zalo-oa: var(--source-zalo-oa);
+  --color-source-zalo-personal: var(--source-zalo-personal);
+  --color-source-outreach: var(--source-outreach);
+  --color-source-import: var(--source-import);
+  --color-source-manual: var(--source-manual);
+  --color-source-test: var(--source-test);
   --color-lime-foreground: var(--lime-foreground);
+  --color-ink: var(--ink);
+  --color-ink-raised: var(--ink-raised);
+  --color-ink-foreground: var(--ink-foreground);
+  --color-ink-muted: var(--ink-muted);
   --color-tint-peach: var(--tint-peach);
   --color-tint-sky: var(--tint-sky);
   --color-tint-sage: var(--tint-sage);
@@ -108,6 +119,20 @@
       opacity: 0;
     }
   }
+  /* Quầng chanh lan ra rồi tắt — chỉ dùng cho tiện ích appt-focus (đánh dấu lịch vừa nhảy tới), không dùng trang trí. */
+  @keyframes focus-halo {
+    0% {
+      box-shadow:
+        0 0 0 6px var(--lime),
+        0 0 0 6px color-mix(in oklch, var(--lime) 90%, transparent);
+    }
+    70%,
+    100% {
+      box-shadow:
+        0 0 0 6px var(--lime),
+        0 0 0 22px color-mix(in oklch, var(--lime) 0%, transparent);
+    }
+  }
 }
 
 /*
@@ -121,7 +146,9 @@
  */
 :root {
   --background: oklch(0.998 0.0015 250);
-  --canvas: oklch(0.97 0.004 250);
+  /* --canvas-base / --card-base: màu ĐẶC; --canvas / --card trỏ về đây, riêng vùng kính ([data-glass]) đổi thành trong mờ. */
+  --canvas-base: oklch(0.97 0.004 250);
+  --canvas: var(--canvas-base);
   --shell: oklch(0.998 0.0015 250);
   --shell-deep: oklch(0.998 0.0015 250);
   --shell-foreground: oklch(0.3 0.014 262);
@@ -129,7 +156,8 @@
   --shell-accent: oklch(0.955 0.005 250);
   --shell-border: oklch(0.92 0.006 250);
   --foreground: oklch(0.2 0.016 262);
-  --card: oklch(0.998 0.0015 250);
+  --card-base: oklch(0.998 0.0015 250);
+  --card: var(--card-base);
   --card-foreground: oklch(0.2 0.016 262);
   --popover: oklch(0.998 0.0015 250);
   --popover-foreground: oklch(0.2 0.016 262);
@@ -151,10 +179,26 @@
   --ai-soft: oklch(0.94 0.03 265);
   --lime: oklch(0.915 0.195 122);
   --lime-foreground: oklch(0.24 0.05 125);
+  /* Khối mực (thẻ tài khoản/kênh — design.md § Thẻ mực): luôn tối ở cả hai chế độ, chữ sáng. */
+  --ink: oklch(0.2 0.016 262);
+  --ink-raised: oklch(0.255 0.016 262);
+  --ink-foreground: oklch(0.99 0.002 250);
+  --ink-muted: oklch(0.76 0.012 258);
   /* Xanh Zalo (#0068FF): CHỈ cho những gì liên quan Zalo (nút Kết nối Zalo OA, ô biểu tượng OA, nhãn kênh Zalo). */
   --zalo: oklch(0.567 0.239 260.5);
   --zalo-foreground: oklch(0.99 0.002 250);
   --zalo-soft: oklch(0.95 0.035 258);
+  /*
+   * Màu nguồn khách (2026-12-01, thanh tỉ lệ trên trang Khách hàng): bảng phân loại 5 màu theo thứ tự cố định, đã chạy bộ kiểm dataviz
+   * (validate_palette.js) — qua dải sáng, độ đậm, tách màu cho người mù màu, cả chế độ tối. Tương phản < 3:1 với nền trắng ở 3 màu
+   * nên luôn có chữ + số đếm cạnh bên (không dùng màu một mình). Chat thử = xám (nhiễu, không phải khách thật). Chỉ dùng cho nguồn khách.
+   */
+  --source-zalo-oa: var(--zalo);
+  --source-zalo-personal: #00b894;
+  --source-outreach: #6a4ce2;
+  --source-import: #f2a600;
+  --source-manual: #ee7fac;
+  --source-test: oklch(0.86 0.006 264);
   --tint-peach: oklch(0.92 0.06 45);
   --tint-sky: oklch(0.92 0.055 232);
   --tint-sage: oklch(0.925 0.055 162);
@@ -181,7 +225,8 @@
 /* Tối: cùng neo chàm; nền 16–20%, chữ 93%; lớp cao hơn sáng hơn. */
 .dark {
   --background: oklch(0.205 0.012 268);
-  --canvas: oklch(0.17 0.01 268);
+  --canvas-base: oklch(0.17 0.01 268);
+  --canvas: var(--canvas-base);
   --shell: oklch(0.155 0.01 268);
   --shell-deep: oklch(0.155 0.01 268);
   --shell-foreground: oklch(0.86 0.01 265);
@@ -189,7 +234,8 @@
   --shell-accent: oklch(1 0 0 / 0.06);
   --shell-border: oklch(1 0 0 / 0.08);
   --foreground: oklch(0.93 0.006 265);
-  --card: oklch(0.205 0.012 268);
+  --card-base: oklch(0.205 0.012 268);
+  --card: var(--card-base);
   --card-foreground: oklch(0.93 0.006 265);
   --popover: oklch(0.23 0.012 268);
   --popover-foreground: oklch(0.93 0.006 265);
@@ -227,13 +273,357 @@
   --sidebar-ring: oklch(0.72 0.11 268);
   --lime: oklch(0.88 0.19 122);
   --lime-foreground: oklch(0.22 0.05 125);
+  --ink: oklch(0.25 0.014 268);
+  --ink-raised: oklch(0.29 0.014 268);
+  --ink-foreground: oklch(0.95 0.006 265);
+  --ink-muted: oklch(0.76 0.012 265);
   --zalo: oklch(0.66 0.19 258);
   --zalo-foreground: oklch(0.17 0.01 262);
   --zalo-soft: oklch(0.3 0.06 258);
+  --source-zalo-oa: var(--zalo);
+  --source-zalo-personal: #00a888;
+  --source-outreach: #9887ef;
+  --source-import: #d28e05;
+  --source-manual: #e24d8b;
+  --source-test: oklch(0.42 0.01 264);
   --tint-peach: oklch(0.32 0.04 55);
   --tint-sky: oklch(0.32 0.04 235);
   --tint-sage: oklch(0.32 0.04 155);
   --tint-butter: oklch(0.34 0.05 95);
+}
+
+/*
+ * Liquid Glass (2026-12-01, chủ dự án muốn hộp thoại "liquid glass"): CHỈ cho lớp nổi — hộp thoại và các tấm bên trong hộp.
+ * Không dùng cho trang, thẻ trên nền trang hay chữ. Kính mờ ở lớp nổi có lý do: cho thấy đang ở một lớp trên trang (design.md § Kính).
+ * Viền = bóng trong (inset) trắng mảnh + vệt sáng mép trên như mặt kính; trình duyệt không làm mờ được thì về nền đặc.
+ */
+@utility glass-dialog {
+  /* && = độ ưu tiên gấp đôi: thắng nền đặc bg-popover + viền ring của DialogContent gốc. */
+  && {
+    background-color: color-mix(in oklch, var(--card-base) 76%, transparent);
+    -webkit-backdrop-filter: blur(28px) saturate(170%);
+    backdrop-filter: blur(28px) saturate(170%);
+    box-shadow:
+      inset 0 1px 0 0 oklch(1 0 0 / 0.75),
+      inset 0 0 0 1px oklch(1 0 0 / 0.45),
+      0 30px 80px -30px oklch(0.2 0.016 262 / 0.45),
+      0 2px 10px -2px oklch(0.2 0.016 262 / 0.1);
+  }
+  :where(.dark) && {
+    background-color: color-mix(in oklch, var(--card-base) 72%, transparent);
+    box-shadow:
+      inset 0 1px 0 0 oklch(1 0 0 / 0.12),
+      inset 0 0 0 1px oklch(1 0 0 / 0.08),
+      0 30px 80px -30px oklch(0 0 0 / 0.7);
+  }
+  @supports not (backdrop-filter: blur(1px)) {
+    && {
+      background-color: var(--card-base);
+    }
+  }
+}
+
+/* Ánh màu rất nhẹ phía sau các tấm kính trong hộp (chanh góc trên phải, trời góc dưới trái): cho kính có chiều sâu. Không phải quầng sáng. */
+@utility glass-backdrop {
+  background-image:
+    radial-gradient(55% 45% at 100% 0%, color-mix(in oklch, var(--lime) 34%, transparent) 0%, transparent 70%),
+    radial-gradient(50% 55% at 0% 100%, var(--tint-sky) 0%, transparent 70%),
+    radial-gradient(40% 40% at 55% 105%, color-mix(in oklch, var(--tint-peach) 70%, transparent) 0%, transparent 70%);
+  :where(.dark) & {
+    background-image:
+      radial-gradient(55% 45% at 100% 0%, color-mix(in oklch, var(--lime) 7%, transparent) 0%, transparent 70%),
+      radial-gradient(50% 55% at 0% 100%, oklch(0.42 0.06 232 / 0.18) 0%, transparent 70%);
+  }
+}
+
+/* Tấm kính bên trong hộp (thay cho thẻ viền xám). */
+@utility glass-sheet {
+  border-radius: 1.375rem;
+  background-color: color-mix(in oklch, var(--card-base) 56%, transparent);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  backdrop-filter: blur(18px) saturate(160%);
+  box-shadow:
+    inset 0 1px 0 0 oklch(1 0 0 / 0.9),
+    inset 0 0 0 1px oklch(1 0 0 / 0.6),
+    0 1px 2px 0 oklch(0.2 0.016 262 / 0.05),
+    0 14px 34px -22px oklch(0.2 0.016 262 / 0.32);
+  :where(.dark) & {
+    background-color: color-mix(in oklch, var(--card-base) 56%, transparent);
+    box-shadow:
+      inset 0 1px 0 0 oklch(1 0 0 / 0.1),
+      inset 0 0 0 1px oklch(1 0 0 / 0.07),
+      0 14px 34px -22px oklch(0 0 0 / 0.6);
+  }
+  @supports not (backdrop-filter: blur(1px)) {
+    background-color: var(--card-base);
+  }
+}
+
+/* Ô/viên nhỏ bằng kính trên tấm kính (ô chọn hình thức, viên khách hàng). */
+@utility glass-pill {
+  background-color: color-mix(in oklch, var(--card-base) 58%, transparent);
+  box-shadow:
+    inset 0 1px 0 0 oklch(1 0 0 / 0.85),
+    inset 0 0 0 1px color-mix(in oklch, var(--foreground) 9%, transparent);
+  :where(.dark) & {
+    background-color: oklch(1 0 0 / 0.05);
+    box-shadow:
+      inset 0 1px 0 0 oklch(1 0 0 / 0.08),
+      inset 0 0 0 1px oklch(1 0 0 / 0.09);
+  }
+}
+
+/*
+ * Liquid Glass cho TRANG (2026-12-02, chủ dự án yêu cầu: Tổng quan, Báo cáo; design.md § Kính → Trang bằng kính).
+ * - `glass-scene`: nền màu phía sau (các mảng pastel thương hiệu rất rộng, mềm) — kính cần có màu phía sau mới thấy là kính.
+ *   Do AppShell đặt (`GlassBackdrop`), cỡ đúng một màn hình và đứng yên: không co giãn theo nội dung, vẽ một lần.
+ * - `glass-card`: tấm kính trắng (thay `surface`); `glass-tint` + `--glass-tint`: kính pha màu (ô số liệu); `glass-ink`: kính khói (thẻ trợ lý).
+ * - `glass-lift`: tấm bấm được, rê chuột thì kính đặc lại một chút (không nhảy). `glass-stale`: đặt lên khối cha khi đang tải lại số liệu.
+ * Mép kính = `glass-rim`: viền 1px dải trắng (sáng ở góc trên trái, mờ dần, sáng nhẹ lại ở góc dưới phải) như ánh phản chiếu trên mép kính.
+ * Trình duyệt không làm mờ được, hoặc người dùng bật "giảm trong suốt" → về nền thẻ đặc.
+ *
+ * Hiệu năng: nền là các dải màu rất mềm nên làm mờ 12–16px đã đủ (mờ hơn gần như không khác mà tốn GPU hơn mỗi khung hình khi cuộn).
+ * KHÔNG làm mờ dần (opacity) khối cha của tấm kính: trình duyệt coi khối đó là "backdrop root", kính bên trong mất hiệu ứng làm mờ
+ * cho tới khi hết hiệu ứng rồi mới bật lại → nhìn như kính nhảy. Dùng `riseIn` (chỉ trượt) và `glass-stale` thay cho opacity ở khối cha.
+ */
+@utility glass-rim {
+  position: relative;
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1px;
+    background: var(
+      --glass-rim,
+      linear-gradient(135deg, oklch(1 0 0 / 0.95) 0%, oklch(1 0 0 / 0.4) 26%, oklch(1 0 0 / 0.1) 58%, oklch(1 0 0 / 0.55) 100%)
+    );
+    -webkit-mask:
+      linear-gradient(#000 0 0) content-box,
+      linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    pointer-events: none;
+  }
+}
+
+/* Cỡ một màn hình (vị trí % tính theo khung nhìn): chanh trên cùng, trời bên trái, xanh mát bên phải (sau thẻ trợ lý — kính khói
+   trên chanh/đào bị ngả đục), đào giữa, xô thơm góc dưới phải, bơ góc dưới trái. */
+@utility glass-scene {
+  contain: strict;
+  background-color: var(--canvas-base);
+  background-image:
+    radial-gradient(55% 38% at 74% -4%, color-mix(in oklch, var(--lime) 60%, transparent) 0%, transparent 100%),
+    radial-gradient(50% 62% at -2% 12%, oklch(0.87 0.075 232 / 0.85) 0%, transparent 100%),
+    radial-gradient(36% 52% at 104% 46%, oklch(0.83 0.085 240 / 0.85) 0%, transparent 100%),
+    radial-gradient(42% 42% at 46% 56%, oklch(0.88 0.075 45 / 0.7) 0%, transparent 100%),
+    radial-gradient(46% 46% at 98% 104%, oklch(0.88 0.07 162 / 0.8) 0%, transparent 100%),
+    radial-gradient(52% 44% at 16% 104%, oklch(0.93 0.09 98 / 0.85) 0%, transparent 100%);
+  :where(.dark) & {
+    background-image:
+      radial-gradient(55% 38% at 74% -4%, color-mix(in oklch, var(--lime) 12%, transparent) 0%, transparent 100%),
+      radial-gradient(50% 62% at -2% 12%, oklch(0.42 0.07 232 / 0.35) 0%, transparent 100%),
+      radial-gradient(46% 46% at 98% 104%, oklch(0.4 0.06 162 / 0.3) 0%, transparent 100%),
+      radial-gradient(52% 44% at 16% 104%, oklch(0.42 0.07 98 / 0.25) 0%, transparent 100%);
+  }
+}
+
+/* Đang tải lại số liệu (đổi khoảng ngày...) trên trang kính: làm nhạt TỪNG tấm kính, không làm nhạt khối cha (xem ghi chú hiệu năng ở trên). */
+@utility glass-stale {
+  & :is(.glass-card, .glass-tint, .glass-ink) {
+    opacity: 0.65;
+  }
+}
+
+@utility glass-card {
+  @apply glass-rim;
+  border-radius: 1.375rem;
+  color: var(--card-foreground);
+  background-color: color-mix(in oklch, var(--card-base) 56%, transparent);
+  background-image: linear-gradient(165deg, oklch(1 0 0 / 0.5) 0%, oklch(1 0 0 / 0) 42%);
+  -webkit-backdrop-filter: blur(14px) saturate(175%);
+  backdrop-filter: blur(14px) saturate(175%);
+  transition-property: background-color, box-shadow, opacity;
+  transition-duration: 180ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  box-shadow:
+    inset 0 1px 0 0 oklch(1 0 0 / 0.85),
+    0 0 0 1px oklch(0.2 0.016 262 / 0.04),
+    0 1px 2px 0 oklch(0.2 0.016 262 / 0.04),
+    0 18px 40px -26px oklch(0.2 0.016 262 / 0.3);
+  :where(.dark) & {
+    --glass-rim: linear-gradient(135deg, oklch(1 0 0 / 0.22), oklch(1 0 0 / 0.06) 40%, oklch(1 0 0 / 0.12));
+    background-color: color-mix(in oklch, var(--card-base) 58%, transparent);
+    background-image: linear-gradient(165deg, oklch(1 0 0 / 0.06) 0%, oklch(1 0 0 / 0) 42%);
+    box-shadow:
+      inset 0 1px 0 0 oklch(1 0 0 / 0.1),
+      0 18px 40px -24px oklch(0 0 0 / 0.6);
+  }
+  @supports not (backdrop-filter: blur(1px)) {
+    background-color: var(--card-base);
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    background-color: var(--card-base);
+    background-image: none;
+    backdrop-filter: none;
+  }
+}
+
+/* Kính pha màu: màu lấy từ biến --glass-tint (vd `[--glass-tint:var(--tint-sky)]`); chữ vẫn màu mực. */
+@utility glass-tint {
+  @apply glass-rim;
+  border-radius: 1.375rem;
+  background-color: color-mix(in oklch, var(--glass-tint, var(--card-base)) var(--glass-tint-mix, 78%), transparent);
+  background-image: linear-gradient(160deg, oklch(1 0 0 / 0.55) 0%, oklch(1 0 0 / 0) 46%);
+  -webkit-backdrop-filter: blur(12px) saturate(180%);
+  backdrop-filter: blur(12px) saturate(180%);
+  transition-property: background-color, box-shadow, opacity;
+  transition-duration: 180ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  box-shadow:
+    inset 0 1px 0 0 oklch(1 0 0 / 0.8),
+    inset 0 -10px 24px -18px oklch(1 0 0 / 0.6),
+    0 16px 36px -24px oklch(0.2 0.016 262 / 0.32);
+  :where(.dark) & {
+    --glass-rim: linear-gradient(135deg, oklch(1 0 0 / 0.25), oklch(1 0 0 / 0.05) 45%, oklch(1 0 0 / 0.12));
+    background-image: linear-gradient(160deg, oklch(1 0 0 / 0.08) 0%, oklch(1 0 0 / 0) 46%);
+    box-shadow: 0 16px 36px -24px oklch(0 0 0 / 0.6);
+  }
+  @supports not (backdrop-filter: blur(1px)) {
+    background-color: var(--glass-tint, var(--card-base));
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    background-color: var(--glass-tint, var(--card-base));
+    backdrop-filter: none;
+  }
+}
+
+/* Kính khói: thẻ mực trong mờ (luôn tối ở cả hai chế độ), chữ trắng. */
+@utility glass-ink {
+  @apply glass-rim;
+  --glass-rim: linear-gradient(140deg, oklch(1 0 0 / 0.5) 0%, oklch(1 0 0 / 0.12) 30%, oklch(1 0 0 / 0.04) 60%, oklch(1 0 0 / 0.22) 100%);
+  border-radius: 1.625rem;
+  color: var(--ink-foreground);
+  background-color: color-mix(in oklch, var(--ink) 90%, transparent);
+  background-image: linear-gradient(160deg, oklch(1 0 0 / 0.12) 0%, oklch(1 0 0 / 0) 38%);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  backdrop-filter: blur(16px) saturate(140%);
+  transition-property: background-color, box-shadow, opacity;
+  transition-duration: 180ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  box-shadow:
+    inset 0 1px 0 0 oklch(1 0 0 / 0.2),
+    0 30px 60px -30px oklch(0.2 0.016 262 / 0.6),
+    0 2px 8px -2px oklch(0.2 0.016 262 / 0.2);
+  @supports not (backdrop-filter: blur(1px)) {
+    background-color: var(--ink);
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    background-color: var(--ink);
+    backdrop-filter: none;
+  }
+}
+
+/* Tấm kính bấm được: rê chuột thì kính đặc lại, bóng sâu hơn một chút (không nhảy). */
+@utility glass-lift {
+  transition-property: background-color, box-shadow, opacity;
+  transition-duration: 180ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  &:hover {
+    background-color: color-mix(in oklch, var(--card-base) 76%, transparent);
+    box-shadow:
+      inset 0 1px 0 0 oklch(1 0 0 / 0.95),
+      0 0 0 1px oklch(0.2 0.016 262 / 0.06),
+      0 22px 44px -24px oklch(0.2 0.016 262 / 0.38);
+  }
+}
+
+/*
+ * Kính cho MỌI trang (2026-12-02, chủ dự án: "làm full tất cả các trang ... nếu người dùng chọn kính trong"; design.md § Kính → Kính cho mọi trang).
+ * AppShell gắn `data-glass` lên vùng nội dung (<main>) khi người dùng chọn "Kính trong". Trong vùng đó các token nền dùng chung đổi
+ * thành trong mờ — thẻ `surface`, `bg-card`, ô xám `bg-muted`, đường kẻ, bóng thẻ — nên mọi trang tự thành kính, không sửa từng trang.
+ * Lớp chung này KHÔNG làm mờ phía sau (backdrop-filter): nền cảnh là các dải màu rất mềm nên làm mờ gần như không thấy, còn mỗi tấm làm mờ
+ * tốn GPU khi cuộn và "nhảy" khi khối cha đang mờ dần. Kính đầy đủ (glass-card/tint/ink) vẫn ở các thành phần dùng chung đã làm kính.
+ * Hộp thoại, menu, popover vẽ ngoài <main> (portal) nên vẫn đặc, dễ đọc. Thanh bên có token riêng (glassShell).
+ * Chữ phụ đậm hơn một chút (--muted-foreground 0.43) để vẫn ≥ 4.5:1 trên kính đặt trước mảng màu đậm nhất của nền cảnh.
+ */
+[data-glass] {
+  --card: color-mix(in oklch, var(--card-base) 62%, transparent);
+  --canvas: color-mix(in oklch, var(--canvas-base) 30%, transparent);
+  --muted: oklch(0.3 0.02 262 / 0.055);
+  --muted-foreground: oklch(0.43 0.016 258);
+  --secondary: oklch(0.3 0.02 262 / 0.065);
+  --accent: oklch(0.3 0.02 262 / 0.065);
+  --border: oklch(0.3 0.02 262 / 0.11);
+  --input: oklch(0.3 0.02 262 / 0.2);
+  --glass-edge: oklch(1 0 0 / 0.72);
+  --glass-sheen: linear-gradient(165deg, oklch(1 0 0 / 0.42) 0%, oklch(1 0 0 / 0) 40%);
+  --shadow-card: inset 0 1px 0 0 oklch(1 0 0 / 0.8), 0 1px 2px 0 oklch(0.2 0.016 262 / 0.04), 0 12px 28px -22px oklch(0.2 0.016 262 / 0.28);
+  --shadow-card-hover: inset 0 1px 0 0 oklch(1 0 0 / 0.9), 0 1px 2px 0 oklch(0.2 0.016 262 / 0.05), 0 18px 36px -22px oklch(0.2 0.016 262 / 0.34);
+}
+
+:where(.dark) [data-glass] {
+  --card: color-mix(in oklch, var(--card-base) 58%, transparent);
+  --muted: oklch(1 0 0 / 0.06);
+  --muted-foreground: oklch(0.74 0.012 265);
+  --secondary: oklch(1 0 0 / 0.07);
+  --accent: oklch(1 0 0 / 0.07);
+  --border: oklch(1 0 0 / 0.09);
+  --input: oklch(1 0 0 / 0.16);
+  --glass-edge: oklch(1 0 0 / 0.1);
+  --glass-sheen: linear-gradient(165deg, oklch(1 0 0 / 0.05) 0%, oklch(1 0 0 / 0) 40%);
+  --shadow-card: inset 0 1px 0 0 oklch(1 0 0 / 0.08), 0 12px 28px -20px oklch(0 0 0 / 0.55);
+  --shadow-card-hover: inset 0 1px 0 0 oklch(1 0 0 / 0.1), 0 18px 36px -20px oklch(0 0 0 / 0.65);
+}
+
+/*
+ * Thành phần trong vùng kính. Đặt trong lớp utilities, độ ưu tiên thấp (:where) — lớp viết riêng trên phần tử (viền lỗi, viền rê chuột...)
+ * vẫn thắng. Thẻ tự dựng (`bg-card` + `border` + `shadow-card`) có mép trắng và vệt sáng như `surface`.
+ */
+@layer utilities {
+  :where([data-glass]) :where(.bg-card.border.shadow-card) {
+    border-color: var(--glass-edge);
+    background-image: var(--glass-sheen);
+  }
+
+  /* Ô nhập, ô chọn: trắng trong mờ (vẫn đặc hơn thẻ để chữ gõ vào dễ đọc). */
+  :where([data-glass]) :is([data-slot="input"], [data-slot="textarea"], [data-slot="select-trigger"]) {
+    background-color: color-mix(in oklch, var(--card-base) 72%, transparent);
+  }
+
+  /* Nút phụ (outline) = viên kính như trên Tổng quan (glassControl). */
+  :where([data-glass]) [data-slot="button"]:where([data-variant="outline"]) {
+    border-color: var(--glass-edge);
+    background-color: color-mix(in oklch, var(--card-base) 55%, transparent);
+    box-shadow:
+      inset 0 1px 0 0 oklch(1 0 0 / 0.9),
+      0 8px 20px -14px oklch(0.2 0.016 262 / 0.35);
+  }
+  :where([data-glass]) [data-slot="button"]:where([data-variant="outline"]):is(:hover, [aria-expanded="true"]) {
+    background-color: color-mix(in oklch, var(--card-base) 85%, transparent);
+  }
+  :where(.dark) :where([data-glass]) [data-slot="button"]:where([data-variant="outline"]) {
+    box-shadow: inset 0 1px 0 0 oklch(1 0 0 / 0.08);
+  }
+
+  /* Thanh tab dạng viên (Hóa đơn / Ca thu ngân / Voucher...) = thanh kính (glassBar). */
+  :where([data-glass]) [data-slot="tabs-list"]:where([data-variant="pill"]) {
+    border-color: var(--glass-edge);
+    box-shadow:
+      inset 0 1px 0 0 oklch(1 0 0 / 0.9),
+      0 8px 20px -14px oklch(0.2 0.016 262 / 0.3);
+  }
+}
+
+/* Vé voucher (2026-12-01): hai khuyết tròn ở mép trên/dưới, ngay vạch cắt (--notch-x). Mỗi lớp mặt nạ phủ nửa chiều cao, khoét một nửa vòng. */
+@utility ticket-notch {
+  --notch-r: 9px;
+  -webkit-mask:
+    radial-gradient(circle var(--notch-r) at var(--notch-x, 35%) 0, transparent 98%, #000) top / 100% 51% no-repeat,
+    radial-gradient(circle var(--notch-r) at var(--notch-x, 35%) 100%, transparent 98%, #000) bottom / 100% 51% no-repeat;
+  mask:
+    radial-gradient(circle var(--notch-r) at var(--notch-x, 35%) 0, transparent 98%, #000) top / 100% 51% no-repeat,
+    radial-gradient(circle var(--notch-r) at var(--notch-x, 35%) 100%, transparent 98%, #000) bottom / 100% 51% no-repeat;
 }
 
 /* Thẻ trên nền vùng làm việc: bo 18px (bento), viền mảnh, gần như không bóng. */
@@ -243,6 +633,11 @@
   background-color: var(--card);
   color: var(--card-foreground);
   box-shadow: var(--shadow-card);
+  /* Trong vùng kính (Kính trong): nền trong mờ + bóng kính đến từ token của vùng; thêm mép trắng và vệt sáng mép trên như mặt kính. */
+  :where([data-glass]) & {
+    border-color: var(--glass-edge);
+    background-image: var(--glass-sheen);
+  }
 }
 
 /*
@@ -282,6 +677,27 @@
   animation: var(--animate-shimmer);
   @media (prefers-reduced-motion: reduce) {
     animation: none;
+  }
+}
+
+/*
+ * Lịch vừa được nhảy tới từ nơi khác (hồ sơ khách → ?focus=): viền mực 2px (đủ tương phản trên thẻ trắng) + vòng chanh 6px + quầng
+ * chanh lan ra 3 nhịp rồi thôi, nằm trên các thẻ khác. Đây là tín hiệu "nó đây", không phải quầng sáng trang trí (design.md § Chuyển động). Giảm chuyển động
+ * → chỉ viền + vòng chanh đứng yên. Trang gỡ lớp này sau ~3 giây.
+ */
+@utility appt-focus {
+  && {
+    z-index: 30;
+    outline: 2px solid var(--foreground);
+    outline-offset: 0;
+    box-shadow: 0 0 0 6px var(--lime);
+    animation: focus-halo 1s cubic-bezier(0.22, 1, 0.36, 1) 3;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    && {
+      animation: none;
+      box-shadow: 0 0 0 6px var(--lime);
+    }
   }
 }
 
@@ -341,6 +757,11 @@
     text-rendering: optimizeLegibility;
     overflow-x: clip;
   }
+  /* Trình duyệt mặc định cho fieldset "min-inline-size: min-content" → fieldset nở theo phần tử không xuống dòng rộng nhất
+     (ô chọn có chữ gợi ý dài) và tràn khỏi hộp thoại / thẻ trên điện thoại. Cho co như mọi khối khác (2026-11-17). */
+  fieldset {
+    min-inline-size: 0;
+  }
   /* Số trong bảng/thống kê thẳng cột. */
   td,
   th,
@@ -360,6 +781,14 @@
   ::selection {
     background-color: color-mix(in oklch, var(--lime) 55%, transparent);
   }
+}
+
+/*
+ * Góc bo lồi nối thẻ mực với "tai" (notch): ô vuông nhỏ đặt cạnh tai, phần ngoài cung tròn tô màu nền vùng chứa (--notch-bg),
+ * phần trong trong suốt để thẻ lộ ra. Cung tròn bán kính = cạnh ô (70.7% của đường chéo).
+ */
+@utility notch-corner {
+  background: radial-gradient(circle at 0 100%, transparent 70.4%, var(--notch-bg, var(--canvas)) 71.2%);
 }
 
 /* Số lớn (ô số liệu, doanh thu): Bricolage hẹp lại (trục wdth) + đậm — điểm nhấn chữ của Remi Bento. */
