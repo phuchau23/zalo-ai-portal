@@ -3,15 +3,15 @@
 import Link from "next/link";
 import { ArrowRight, Bot, CalendarCheck2, Coins } from "lucide-react";
 import { AnimatedNumber } from "@/components/common/animated-number";
+import { HashLink } from "@/components/common/hash-link";
 import { call } from "@/lib/api/call";
 import { api } from "@/lib/api/client";
 import { addDays, defaultTimeZone, todayKey } from "@/lib/appointments";
 import { formatMoney } from "@/lib/format";
 import { percent } from "@/lib/home";
 import { useApiData } from "@/lib/use-api-data";
-import { formatUsd, formatVnd } from "../chat-test/labels";
-
-const usdToVnd = 26_000;
+import { aiCostView, revenuePerCostDong } from "@/lib/ai-cost";
+import { IconTile } from "@/components/common/icon-tile";
 
 /**
  * Thẻ "giá trị của trợ lý AI" 30 ngày qua: doanh thu từ khách do bot chốt lịch, lịch bot tự chốt, tỷ lệ hội thoại bot tự xử lý,
@@ -26,20 +26,21 @@ export function AiValueCard() {
   if (problem && !data) return null;
 
   const handledRate = data ? percent(data.conversationsHandledByBot, data.conversationsTotal) : null;
-  const roi = data && data.aiCostUsd > 0 && data.revenueFromBot > 0 ? Math.round(data.revenueFromBot / (data.aiCostUsd * usdToVnd)) : null;
+  // Doanh thu và chi phí cùng là VND (chi phí do BE đổi theo giá bán USD Vietcombank từng ngày); chưa có tỷ giá → không tính.
+  const perDong = data ? revenuePerCostDong(data.revenueFromBot, data.aiCostVnd) : null;
+  const roi = perDong === null ? null : Math.round(perDong);
+  const cost = data ? aiCostView(data.aiCostUsd, data.aiCostVnd) : null;
   const empty = data && data.conversationsTotal === 0 && data.botBookedAppointments === 0;
 
   return (
     <section
       aria-labelledby="ai-value"
-      className="relative isolate flex flex-col gap-5 overflow-hidden rounded-xl bg-foreground p-5 text-white sm:p-6"
+      className="glass-ink isolate flex flex-col gap-5 overflow-hidden p-5 text-white sm:p-6"
     >
 
       <div className="relative flex items-center justify-between gap-3">
         <h2 id="ai-value" className="flex items-center gap-2.5 text-sm font-semibold text-white/90">
-          <span className="flex size-8 items-center justify-center rounded-xl bg-white/15 ring-1 ring-white/25 ring-inset">
-            <Bot className="size-4" aria-hidden />
-          </span>
+          <IconTile icon={Bot} tone="ai" size="sm" />
           Trợ lý · 30 ngày qua
         </h2>
         {data && !empty && (
@@ -93,16 +94,16 @@ export function AiValueCard() {
               value={handledRate === null ? "—" : `${handledRate}%`}
               hint={`${data.conversationsHandledByBot}/${data.conversationsTotal} hội thoại không cần người`}
             />
-            <Stat icon={Coins} label="Chi phí AI" value={formatUsd(data.aiCostUsd)} hint={`≈ ${formatVnd(data.aiCostUsd, usdToVnd)}`} />
+            {cost && <Stat icon={Coins} label="Chi phí AI" value={cost.main} hint={cost.hasVnd ? `${cost.secondary} · giá bán USD VCB` : cost.secondary} />}
           </dl>
 
-          <a
+          <HashLink
             href="#bot-activity"
             className="relative inline-flex w-fit items-center gap-1.5 rounded-md text-sm font-medium text-white/90 underline-offset-4 hover:text-white hover:underline focus-visible:ring-3 focus-visible:ring-white/60 focus-visible:outline-none"
           >
             Xem hoạt động của bot
             <ArrowRight className="size-4" aria-hidden />
-          </a>
+          </HashLink>
         </>
       )}
     </section>
@@ -111,7 +112,7 @@ export function AiValueCard() {
 
 function Stat({ icon: Icon, label, value, hint }: { icon: typeof Bot; label: string; value: string; hint: string }) {
   return (
-    <div className="flex flex-col gap-1 rounded-xl bg-white/12 p-3 ring-1 ring-white/15 backdrop-blur-sm transition-colors ring-inset hover:bg-white/[0.18]">
+    <div className="flex flex-col gap-1 rounded-2xl bg-white/10 p-3 shadow-[inset_0_1px_0_0_oklch(1_0_0/0.16)] ring-1 ring-white/12 transition-colors ring-inset hover:bg-white/[0.15]">
       <dt className="flex items-center gap-1.5 text-xs font-medium text-white/80">
         <Icon className="size-3.5" aria-hidden />
         {label}

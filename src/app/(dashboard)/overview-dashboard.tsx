@@ -5,6 +5,7 @@ import Link from "next/link";
 import { motion } from "motion/react";
 import { Activity, BarChart3, Bot, CircleHelp, Coins, MessageCircleQuestion, MessagesSquare, UserPlus, type LucideIcon } from "lucide-react";
 import { AnimatedNumber } from "@/components/common/animated-number";
+import { glassBar } from "@/components/common/glass";
 import { IconTile, type Tone } from "@/components/common/icon-tile";
 import { SectionHeader } from "@/components/common/page-header";
 import { EmptyState, ErrorState } from "@/components/common/states";
@@ -18,7 +19,7 @@ import { formatDateTime } from "@/lib/format";
 import { easeOut } from "@/lib/motion";
 import { useApiData } from "@/lib/use-api-data";
 import { cn } from "@/lib/utils";
-import { formatUsd, formatVnd } from "./chat-test/labels";
+import { aiCostView } from "@/lib/ai-cost";
 
 const periods = [
   { value: 7, label: "7 ngày" },
@@ -46,7 +47,11 @@ export function OverviewDashboard() {
         description="Khách thật nhắn qua Zalo (không tính khung Chat thử): bot trả lời bao nhiêu, câu nào chưa trả lời được."
         actions={
           <Tabs value={String(days)} onValueChange={changePeriod}>
-            <TabsList variant="pill" aria-label="Khoảng thời gian">
+            <TabsList
+              variant="pill"
+              aria-label="Khoảng thời gian"
+              className={glassBar}
+            >
               {periods.map((p) => (
                 <TabsTrigger key={p.value} value={String(p.value)} className="min-h-11 px-4 sm:min-h-8">
                   {p.label}
@@ -69,7 +74,7 @@ export function OverviewDashboard() {
           <div className="skeleton h-64 rounded-2xl" />
         </div>
       ) : (
-        <div className={cn("flex flex-col gap-4 transition-opacity", loading && "opacity-60")}>
+        <div className={cn("flex flex-col gap-4", loading && "glass-stale")}>
           <KpiRow data={data} />
           <DailyChart data={data} />
           <Unanswered data={data} />
@@ -93,9 +98,15 @@ function KpiRow({ data }: { data: Dashboard }) {
         hint={rate === null ? "Chưa có hội thoại" : `${data.botHandled}/${data.conversations} hội thoại không cần nhân viên`}
       />
       <Kpi icon={UserPlus} tone="success" label="Khách mới" value={data.newContacts} hint={`${data.newLeads} khách tiềm năng`} />
-      <Kpi icon={Coins} tone="warning" label="Chi phí AI tháng này" text={formatUsd(data.aiCostUsdMonth)} hint={`≈ ${formatVnd(data.aiCostUsdMonth)}`} />
+      <AiCostKpi usd={data.aiCostUsdMonth} vnd={data.aiCostVndMonth} />
     </div>
   );
+}
+
+/** Chi phí AI tháng này: VND chính xác do BE tính (giá bán USD Vietcombank từng ngày), USD ở dòng phụ; chưa có tỷ giá → chỉ USD. */
+function AiCostKpi({ usd, vnd }: { usd: number; vnd: number | null }) {
+  const view = aiCostView(usd, vnd);
+  return <Kpi icon={Coins} tone="warning" label="Chi phí AI tháng này" text={view.main} hint={view.hasVnd ? `${view.secondary} · giá bán USD VCB` : view.secondary} />;
 }
 
 const plainNumber = (n: number) => n.toLocaleString("vi-VN");
@@ -120,7 +131,7 @@ function Kpi({
   hint: string;
 }) {
   return (
-    <div className="flex flex-col gap-2.5 rounded-2xl border bg-card p-4 shadow-card">
+    <div className="glass-card flex flex-col gap-2.5 p-4">
       <p className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
         <IconTile icon={icon} tone={tone} size="sm" />
         {label}
@@ -138,7 +149,7 @@ function DailyChart({ data }: { data: Dashboard }) {
   const ticks = Number.isInteger(max / 2) ? [max, max / 2, 0] : [max, 0];
 
   return (
-    <figure className="surface flex flex-col gap-4 rounded-2xl p-5">
+    <figure className="glass-card flex flex-col gap-4 p-5">
       <figcaption className="flex items-center gap-2.5 text-sm font-semibold">
         <IconTile icon={BarChart3} size="sm" />
         Hội thoại mỗi ngày
@@ -217,7 +228,7 @@ function DailyChart({ data }: { data: Dashboard }) {
 
 function Unanswered({ data }: { data: Dashboard }) {
   return (
-    <section aria-labelledby="unanswered" className="surface flex flex-col gap-4 rounded-2xl p-5">
+    <section aria-labelledby="unanswered" className="glass-card flex flex-col gap-4 p-5">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex flex-col gap-1">
           <h3 id="unanswered" className="flex items-center gap-2.5 text-sm font-semibold">
@@ -228,7 +239,7 @@ function Unanswered({ data }: { data: Dashboard }) {
             Bot đã chuyển nhân viên vì thiếu dữ liệu hoặc không chắc. Bổ sung vào kho kiến thức để lần sau bot tự trả lời. Số điện thoại, email đã được che.
           </p>
         </div>
-        <Link href="/knowledge" className={cn(buttonVariants({ variant: "outline", size: "sm" }), "h-11 shrink-0 rounded-full sm:h-8")}>
+        <Link href="/knowledge" className={cn(buttonVariants({ variant: "outline", size: "sm" }), "glass-pill h-11 shrink-0 rounded-full border-0 hover:bg-card-base sm:h-8")}>
           Mở kho kiến thức
         </Link>
       </div>
@@ -239,7 +250,7 @@ function Unanswered({ data }: { data: Dashboard }) {
           {data.unanswered.map((q) => (
             <li
               key={`${q.conversationId}-${q.at}`}
-              className="flex flex-col gap-2 rounded-xl border border-border/70 bg-muted/20 px-3.5 py-3 transition-colors hover:bg-muted/50 sm:flex-row sm:items-center sm:gap-4"
+              className="glass-pill flex flex-col gap-2 rounded-2xl px-3.5 py-3 transition-colors hover:bg-card-base/80 sm:flex-row sm:items-center sm:gap-4"
             >
               <div className="flex min-w-0 flex-1 flex-col gap-1.5">
                 <p className="text-sm break-words">{q.question ?? <span className="text-muted-foreground">(không tìm thấy tin của khách)</span>}</p>
