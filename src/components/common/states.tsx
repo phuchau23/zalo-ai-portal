@@ -27,6 +27,7 @@ export function LoadingRows({ rows = 5, columns = 4, label = "Đang tải dữ l
  * Trạng thái trống: nói rõ vì sao trống và bước tiếp theo.
  * Mặc định: khung viền đứt, căn trái — biểu tượng xám, tiêu đề, một câu lý do, nút việc tiếp theo bên phải (design.md).
  * `compact`: dùng bên trong một thẻ khác (không khung, không vòng tròn).
+ * `actionsBelow`: nút nằm dưới câu lý do thay vì bên phải (câu dài + nhiều nút, vd màn doanh nghiệp tạm khóa) để chữ không bị ép hẹp.
  */
 export function EmptyState({
   icon: Icon,
@@ -36,6 +37,7 @@ export function EmptyState({
   className,
   tone = "primary",
   compact = false,
+  actionsBelow = false,
 }: {
   icon: LucideIcon;
   title: string;
@@ -44,6 +46,7 @@ export function EmptyState({
   className?: string;
   tone?: "primary" | "ai";
   compact?: boolean;
+  actionsBelow?: boolean;
 }) {
   if (compact) {
     return (
@@ -59,13 +62,20 @@ export function EmptyState({
   }
 
   return (
-    <div className={cn("flex flex-col items-start gap-4 rounded-xl border border-dashed bg-card/60 px-6 py-8 sm:flex-row sm:items-center sm:gap-5 sm:px-8", className)}>
+    <div
+      className={cn(
+        "flex flex-col items-start gap-4 rounded-xl border border-dashed bg-card/60 px-6 py-8 sm:flex-row sm:gap-5 sm:px-8",
+        actionsBelow ? "sm:items-start" : "sm:items-center",
+        className,
+      )}
+    >
       <IconTile icon={Icon} tone={tone === "ai" ? "ai" : "muted"} size="lg" />
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <p className="font-display text-lg leading-snug font-semibold">{title}</p>
         {description && <p className="max-w-xl text-sm text-pretty text-muted-foreground">{description}</p>}
+        {actionsBelow && children && <div className="mt-3 flex flex-wrap gap-2">{children}</div>}
       </div>
-      {children && <div className="flex shrink-0 flex-wrap gap-2">{children}</div>}
+      {!actionsBelow && children && <div className="flex shrink-0 flex-wrap gap-2">{children}</div>}
     </div>
   );
 }
