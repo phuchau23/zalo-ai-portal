@@ -9,7 +9,18 @@ import { dateKeyOf, formatDayShort, formatTimeRange, isTerminal, serviceNames, s
 import { cn } from "@/lib/utils";
 
 /** Danh sách lịch hẹn dạng bảng, sắp theo giờ bắt đầu. Khách và nhân viên có ảnh đại diện chữ cái. */
-export function ListView({ appointments, timeZone, onSelect }: { appointments: Appointment[]; timeZone: string; onSelect: (id: string) => void }) {
+export function ListView({
+  appointments,
+  timeZone,
+  focusId,
+  onSelect,
+}: {
+  appointments: Appointment[];
+  timeZone: string;
+  /** Lịch vừa được nhảy tới (?focus=) → dòng tô nền chanh nhạt (bảng không vẽ quầng được). */
+  focusId?: string | null;
+  onSelect: (id: string) => void;
+}) {
   const sorted = [...appointments].sort((a, b) => a.startAt.localeCompare(b.startAt));
   return (
     <div className="overflow-hidden rounded-2xl border bg-card shadow-card">
@@ -29,7 +40,12 @@ export function ListView({ appointments, timeZone, onSelect }: { appointments: A
             const status = statusLabel(a.status);
             const muted = isTerminal(a.status) && a.status !== "done";
             return (
-              <TableRow key={a.id} onClick={() => onSelect(a.id)} className={cn("cursor-pointer", muted && "text-muted-foreground")}>
+              <TableRow
+                key={a.id}
+                data-appointment-id={a.id}
+                onClick={() => onSelect(a.id)}
+                className={cn("cursor-pointer transition-colors duration-700", muted && "text-muted-foreground", focusId === a.id && "bg-lime/40 hover:bg-lime/40")}
+              >
                 <TableCell className="whitespace-nowrap tabular">
                   <span className="block text-[11px] font-medium tracking-wide text-muted-foreground uppercase">{formatDayShort(dateKeyOf(a.startAt, timeZone))}</span>
                   <span className="font-semibold">{formatTimeRange(a.startAt, a.endAt, timeZone)}</span>

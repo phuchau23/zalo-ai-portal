@@ -16,6 +16,7 @@ export function WeekView({
   staff,
   timeZone,
   today,
+  focusId,
   onSelect,
   onPickDay,
 }: {
@@ -24,6 +25,7 @@ export function WeekView({
   staff: StaffMember[];
   timeZone: string;
   today: string;
+  focusId?: string | null;
   onSelect: (id: string) => void;
   onPickDay: (date: string) => void;
 }) {
@@ -60,7 +62,7 @@ export function WeekView({
               <ul className="flex flex-col gap-1.5 p-1.5">
                 {list.map((a) => (
                   <li key={a.id}>
-                    <AppointmentCard appointment={a} timeZone={timeZone} staffColor={colorOf(a.staffMemberId)} onSelect={onSelect} />
+                    <AppointmentCard appointment={a} timeZone={timeZone} staffColor={colorOf(a.staffMemberId)} focused={focusId === a.id} onSelect={onSelect} />
                   </li>
                 ))}
               </ul>

@@ -3,11 +3,8 @@
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import {
-  Bot,
   Building2,
-  CalendarCheck2,
   CalendarDays,
-  CalendarRange,
   ChevronLeft,
   ChevronRight,
   CircleAlert,
@@ -15,17 +12,15 @@ import {
   ListFilter,
   Plus,
   UserRound,
-  type LucideIcon,
 } from "lucide-react";
 import { FilterPills } from "@/components/common/filter-pills";
-import { IconTile, type Tone } from "@/components/common/icon-tile";
-import { MetricTile } from "@/components/common/metric-tile";
+import { MetricStrip, MetricTile } from "@/components/common/metric-tile";
 import { PageHeader } from "@/components/common/page-header";
 import { EmptyState, ErrorState, LoadingRows } from "@/components/common/states";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Input } from "@/components/ui/input";
+import { DateInput } from "@/components/ui/date-input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -75,6 +70,9 @@ export function AppointmentsPage() {
   const paramDate = searchParams.get("date");
   const paramContact = searchParams.get("contactId");
   const paramNew = searchParams.get("new") === "1";
+  // Từ hồ sơ khách / Tổng quan: ?focus=<lịch> (+ branch, cancelled) → cuộn tới ô lịch đó, đặt giữa màn và nháy sáng (chủ dự án 2026-12-01).
+  const paramFocus = searchParams.get("focus");
+  const paramBranch = searchParams.get("branch");
   const canOverlap = hasPermission(me.currentTenant, "manage_staff");
 
   const settings = useApiData(() => call(() => api.GET("/tenant/crm-settings")));
@@ -90,10 +88,10 @@ export function AppointmentsPage() {
 
   const [view, setView] = useState<View>("day");
   const [date, setDate] = useState(() => (isDateKey(paramDate) ? paramDate : todayKey(defaultTimeZone)));
-  const [selectedBranch, setSelectedBranch] = useState("");
+  const [selectedBranch, setSelectedBranch] = useState(() => paramBranch ?? "");
   const [staffFilter, setStaffFilter] = useState(ALL);
   const [statusFilter, setStatusFilter] = useState(ALL);
-  const [includeCancelled, setIncludeCancelled] = useState(false);
+  const [includeCancelled, setIncludeCancelled] = useState(() => searchParams.get("cancelled") === "1");
   const [tab, setTab] = useState<"calendar" | "waitlist">("calendar");
   // Từ hồ sơ khách (?contactId=) → mở sẵn hộp thoại đặt lịch cho khách đó; từ nút "Đặt lịch hẹn" ở Tổng quan (?new=1) → hộp thoại trống.
   const [dialog, setDialog] = useState<DialogMode | null>(() =>
@@ -102,6 +100,7 @@ export function AppointmentsPage() {
       : null,
   );
   const [detailId, setDetailId] = useState<string | null>(null);
+  const [focusId, setFocusId] = useState<string | null>(paramFocus);
 
   const branchList: Branch[] = useMemo(() => branches.data ?? [], [branches.data]);
 
@@ -140,6 +139,22 @@ export function AppointmentsPage() {
     appointments.reload();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [from, to, branchId, staffFilter, includeCancelled, me.currentTenant?.id]);
+
+  // Lịch cần nhảy tới đã có trong dữ liệu → khung sau khi vẽ: cuộn ô lịch vào giữa màn (cả cuộn dọc trang lẫn cuộn ngang các cột nhân
+  // viên), giảm chuyển động thì nhảy thẳng. Ô lịch nháy sáng (lớp appt-focus) ~3 giây rồi tắt.
+  useEffect(() => {
+    if (!focusId || !appointments.data?.some((a) => a.id === focusId)) return;
+    const frame = requestAnimationFrame(() => {
+      const target = document.querySelector<HTMLElement>(`[data-appointment-id="${CSS.escape(focusId)}"]`);
+      const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      target?.scrollIntoView({ block: "center", inline: "center", behavior: reduce ? "auto" : "smooth" });
+    });
+    const timer = setTimeout(() => setFocusId(null), 3200);
+    return () => {
+      cancelAnimationFrame(frame);
+      clearTimeout(timer);
+    };
+  }, [focusId, appointments.data, view]);
 
   // Tự tải lại mỗi 60 giây khi tab trình duyệt đang hiện.
   const [visible, setVisible] = useState(true);
@@ -296,17 +311,15 @@ export function AppointmentsPage() {
                       <ChevronRight />
                     </Button>
                   </div>
-                  <Input
-                    type="date"
+                  <DateInput
                     aria-label="Chọn ngày"
                     value={date}
-                    onChange={(e) => isDateKey(e.target.value) && setDate(e.target.value)}
+                    onChange={(value) => isDateKey(value) && setDate(value)}
                     className="h-11 w-40 sm:h-9"
                   />
                 </div>
                 <div className="flex min-w-0 items-center gap-2.5 lg:mx-auto">
-                  <IconTile icon={view === "day" ? CalendarDays : CalendarRange} size="sm" />
-                  <div className="flex min-w-0 flex-col leading-tight">
+                  <div className="flex min-w-0 flex-col leading-tight lg:items-center">
                     <p className="truncate text-base font-semibold tracking-tight">
                       {view === "day" ? formatDayLong(date) : `${formatDayShort(days[0])} – ${formatDayShort(days[6])}`}
                     </p>
@@ -378,6 +391,7 @@ export function AppointmentsPage() {
                 slotMinutes={slotMinutes}
                 timeZone={timeZone}
                 nowMinutes={nowMinutes}
+                focusId={focusId}
                 onSelect={setDetailId}
                 onCreateAt={(staffMemberId, time) => openCreate({ staffMemberId, date, time })}
               />
@@ -388,6 +402,7 @@ export function AppointmentsPage() {
                 staff={staffList}
                 timeZone={timeZone}
                 today={today}
+                focusId={focusId}
                 onSelect={setDetailId}
                 onPickDay={(d) => {
                   setDate(d);
@@ -402,7 +417,7 @@ export function AppointmentsPage() {
                 </Button>
               </EmptyState>
             ) : (
-              <ListView appointments={listRows} timeZone={timeZone} onSelect={setDetailId} />
+              <ListView appointments={listRows} timeZone={timeZone} focusId={focusId} onSelect={setDetailId} />
             )}
             {appointments.problem && appointments.data && (
               <p role="alert" className="flex items-center gap-1.5 text-sm text-destructive">
@@ -418,7 +433,9 @@ export function AppointmentsPage() {
         </Tabs>
       )}
 
-      {dialog && (
+      {/* Chờ danh sách chi nhánh: mở từ ?new=1 / ?contactId= thì hộp thoại hiện ngay khi trang tải, chi nhánh mặc định của hộp
+          chỉ tính một lần lúc mở → trước đây bị trống (phát hiện 2026-12-01). */}
+      {dialog && branches.data && (
         <AppointmentDialog
           mode={dialog}
           timeZone={timeZone}
@@ -427,6 +444,7 @@ export function AppointmentsPage() {
           services={services.data ?? []}
           packages={packages.data ?? []}
           canOverlap={canOverlap}
+          slotMinutes={slotMinutes}
           onClose={() => setDialog(null)}
           onSaved={appointments.reload}
         />
@@ -452,17 +470,14 @@ export function AppointmentsPage() {
 /** Bốn con số nhanh của khoảng đang xem (ngày hoặc tuần): lịch còn hiệu lực, khách đang ở tiệm, đã xong, bot đặt. */
 function SummaryStats({ appointments, scope }: { appointments: Appointment[]; scope: string }) {
   const live = appointments.filter((a) => a.status !== "cancelled" && a.status !== "no_show");
-  const stats: { label: string; hint: string; value: number; icon: LucideIcon; tone: Tone }[] = [
-    { label: "Lịch hẹn", hint: `Trong ${scope}, trừ hủy / không đến`, value: live.length, icon: CalendarDays, tone: "primary" },
-    { label: "Đang ở tiệm", hint: "Đã đến hoặc đang làm", value: live.filter((a) => a.status === "arrived" || a.status === "in_progress").length, icon: UserRound, tone: "warning" },
-    { label: "Hoàn thành", hint: "Đã làm xong", value: live.filter((a) => a.status === "done").length, icon: CalendarCheck2, tone: "success" },
-    { label: "Bot đặt", hint: "Khách tự chốt qua chat", value: live.filter((a) => a.source === "bot").length, icon: Bot, tone: "ai" },
-  ];
+  const inShop = live.filter((a) => a.status === "arrived" || a.status === "in_progress").length;
+  // Một dải số liệu, không biểu tượng nền màu (chủ dự án 2026-11-17); chỉ "Đang ở tiệm" có chấm khi đang có khách.
   return (
-    <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-      {stats.map((s) => (
-        <MetricTile key={s.label} icon={s.icon} tone={s.tone} label={s.label} value={s.value} hint={s.hint} />
-      ))}
-    </dl>
+    <MetricStrip label={`Tóm tắt lịch hẹn trong ${scope}`}>
+      <MetricTile bare label="Lịch hẹn" value={live.length} hint={`Trong ${scope}, trừ hủy / không đến`} />
+      <MetricTile bare label="Đang ở tiệm" value={inShop} hint="Đã đến hoặc đang làm" tone="success" dot={inShop > 0} />
+      <MetricTile bare label="Hoàn thành" value={live.filter((a) => a.status === "done").length} hint="Đã làm xong" />
+      <MetricTile bare label="Bot đặt" value={live.filter((a) => a.source === "bot").length} hint="Khách tự chốt qua chat" />
+    </MetricStrip>
   );
 }

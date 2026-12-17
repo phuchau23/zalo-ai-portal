@@ -1,9 +1,12 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { motion } from "motion/react";
 import { CircleAlert, CircleCheck, Clock3, Hourglass, LoaderCircle, Plus } from "lucide-react";
-import { Field, describedBy } from "@/components/common/field";
+import { Field } from "@/components/common/field";
+import { FilterPills } from "@/components/common/filter-pills";
+import { useEntrance } from "@/components/common/glass";
+import { SearchSelect } from "@/components/common/search-select";
 import { IconTile } from "@/components/common/icon-tile";
 import { PersonAvatar } from "@/components/common/person-avatar";
 import { EmptyState, ErrorState, LoadingRows } from "@/components/common/states";
@@ -11,19 +14,31 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
+import { Dialog, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { WideDialogBody, WideDialogContent, WideDialogFooter, WideDialogHeader, WideDialogSection } from "@/components/common/wide-dialog";
+import { DateInput } from "@/components/ui/date-input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { call } from "@/lib/api/call";
 import { api, type CatalogItem, type StaffMember, type WaitlistEntry } from "@/lib/api/client";
 import { problemMessage, type ApiProblem } from "@/lib/api/problem";
-import { formatDateTimeTz, fromLocalInput, toLocalInput } from "@/lib/appointments";
+import {
+  formatDateTimeTz,
+  fromLocalInput,
+  isDateKey,
+  todayKey,
+  waitlistParts,
+  waitlistSpans,
+  waitlistSummary,
+  waitlistWindow,
+  type WaitlistPart,
+  type WaitlistSpan,
+} from "@/lib/appointments";
 import type { BadgeVariant } from "@/lib/customers";
-import { emptyToNull } from "@/lib/crm";
-import { fadeUp, stagger } from "@/lib/motion";
-import { useApiData } from "@/lib/use-api-data";
+import { emptyToNull, formatDurationLabel } from "@/lib/crm";
+import { stagger } from "@/lib/motion";
+import { useApiData, useNow } from "@/lib/use-api-data";
 import { cn } from "@/lib/utils";
 import { ContactPicker, type ContactChoice } from "./contact-picker";
 
@@ -50,6 +65,7 @@ export function WaitlistSection({
   services: CatalogItem[];
   staff: StaffMember[];
 }) {
+  const entrance = useEntrance();
   const { data, problem, reload } = useApiData(() =>
     branchId ? call(() => api.GET("/waitlist", { params: { query: { branchId } } })) : Promise.resolve({ ok: true as const, data: [] as WaitlistEntry[] }),
   );
@@ -126,7 +142,7 @@ export function WaitlistSection({
             return (
               <motion.li
                 key={e.id}
-                variants={fadeUp}
+                variants={entrance}
                 className={cn("surface flex flex-col gap-3 rounded-2xl p-4 sm:flex-row sm:items-center", !open && "opacity-75")}
               >
                 <div className="flex min-w-0 flex-1 items-start gap-3">
@@ -205,22 +221,30 @@ function AddWaitlistDialog({
   onAdded: () => void;
 }) {
   const [contact, setContact] = useState<ContactChoice | null>(null);
-  const [serviceId, setServiceId] = useState(services[0]?.id ?? "");
+  const [serviceId, setServiceId] = useState<string | null>(null);
   const [staffId, setStaffId] = useState<string | null>(null);
-  const [from, setFrom] = useState(() => toLocalInput(new Date(Date.now() + 60 * 60_000), timeZone));
-  const [to, setTo] = useState(() => toLocalInput(new Date(Date.now() + 7 * 24 * 60 * 60_000), timeZone));
+  // Thời gian khách muốn: Ngày + Chờ trong + Khung giờ (thay 2 ô ngày-giờ chọn tới từng phút — chủ dự án 2026-12-01).
+  const now = useNow();
+  const today = todayKey(timeZone, now);
+  const [date, setDate] = useState(today);
+  const [span, setSpan] = useState<WaitlistSpan>("1");
+  const [part, setPart] = useState<WaitlistPart>("all");
   const [note, setNote] = useState("");
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<ApiProblem | null>(null);
   const errors = problem?.fieldErrors ?? {};
 
-  const preferredFrom = fromLocalInput(from, timeZone);
-  const preferredTo = fromLocalInput(to, timeZone);
-  const canSubmit = contact?.kind === "existing" && serviceId && preferredFrom && preferredTo && preferredFrom < preferredTo;
+  const serviceOptions = useMemo(() => services.map((s) => ({ value: s.id, label: s.name, meta: formatDurationLabel(s) || undefined })), [services]);
+  const range = isDateKey(date) ? waitlistWindow(date, span, part) : null;
+  const preferredFrom = range ? fromLocalInput(range.from, timeZone) : null;
+  const preferredTo = range ? fromLocalInput(range.to, timeZone) : null;
+  // Khung giờ đã qua hết (vd chọn "Sáng" hôm nay lúc 15:00) thì hàng chờ không bao giờ được báo.
+  const passed = preferredTo !== null && new Date(preferredTo).getTime() <= now;
+  const canSubmit = contact?.kind === "existing" && serviceId && preferredFrom && preferredTo && !passed;
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (contact?.kind !== "existing" || !preferredFrom || !preferredTo) return;
+    if (contact?.kind !== "existing" || !serviceId || !preferredFrom || !preferredTo) return;
     setSaving(true);
     setProblem(null);
     const result = await call(() =>
@@ -233,70 +257,88 @@ function AddWaitlistDialog({
 
   return (
     <Dialog open onOpenChange={(o) => !o && !saving && onClose()}>
-      <DialogContent className="max-h-[calc(100svh-2rem)] overflow-y-auto sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle>Thêm vào hàng chờ</DialogTitle>
-          <DialogDescription>Khách có sẵn trong danh sách; khách mới thì tạo ở trang Khách hàng trước.</DialogDescription>
-        </DialogHeader>
-        <form noValidate onSubmit={(e) => void submit(e)} className="flex flex-col gap-4">
-          {problem && !Object.keys(errors).length && (
-            <Alert variant="destructive">
-              <CircleAlert aria-hidden />
-              <AlertDescription>{problemMessage(problem)}</AlertDescription>
-            </Alert>
-          )}
-          <ContactPicker idPrefix="wl" value={contact} onChange={setContact} allowNew={false} errors={errors} disabled={saving} />
-          <Field id="wl-service" label="Dịch vụ" error={errors.catalogItemId}>
-            <Select value={serviceId} onValueChange={setServiceId} disabled={saving || services.length === 0}>
-              <SelectTrigger id="wl-service" className="h-11 w-full sm:h-9" aria-invalid={Boolean(errors.catalogItemId)}>
-                <SelectValue placeholder="Chọn dịch vụ" />
-              </SelectTrigger>
-              <SelectContent>
-                {services.map((s) => (
-                  <SelectItem key={s.id} value={s.id}>
-                    {s.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </Field>
-          <Field id="wl-staff" label="Nhân viên mong muốn" error={errors.staffMemberId}>
-            <Select value={staffId ?? AUTO} onValueChange={(v) => setStaffId(v === AUTO ? null : v)} disabled={saving}>
-              <SelectTrigger id="wl-staff" className="h-11 w-full sm:h-9">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={AUTO}>Ai cũng được</SelectItem>
-                {staff.map((s) => (
-                  <SelectItem key={s.id} value={s.id}>
-                    {s.displayName}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </Field>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field id="wl-from" label="Muốn từ" error={errors.preferredFrom}>
-              <Input id="wl-from" type="datetime-local" value={from} disabled={saving} onChange={(e) => setFrom(e.target.value)} aria-invalid={Boolean(errors.preferredFrom)} className="h-11 sm:h-9" />
-            </Field>
-            <Field id="wl-to" label="Đến" hint="Giờ doanh nghiệp." error={errors.preferredTo}>
-              <Input
-                id="wl-to"
-                type="datetime-local"
-                value={to}
-                min={from}
-                disabled={saving}
-                onChange={(e) => setTo(e.target.value)}
-                aria-invalid={Boolean(errors.preferredTo)}
-                aria-describedby={describedBy("wl-to", errors.preferredTo, true)}
-                className="h-11 sm:h-9"
-              />
-            </Field>
-          </div>
-          <Field id="wl-note" label="Ghi chú" error={errors.note}>
-            <Textarea id="wl-note" rows={2} maxLength={1000} value={note} disabled={saving} onChange={(e) => setNote(e.target.value)} aria-invalid={Boolean(errors.note)} />
-          </Field>
-          <DialogFooter>
+      {/* Máy tính: 2 cột Khách & dịch vụ · Thời gian & ghi chú, nút ở chân hộp đứng yên (chủ dự án yêu cầu 2026-11-29: hộp dọc phải
+          cuộn → xấu). Điện thoại: sheet trượt từ dưới lên, một cột, thứ tự ô như cũ. */}
+      <WideDialogContent size="md">
+        <WideDialogHeader>
+          <DialogTitle className="text-lg font-semibold">Thêm vào hàng chờ</DialogTitle>
+          <DialogDescription className="text-pretty">Khách có sẵn trong danh sách; khách mới thì tạo ở trang Khách hàng trước.</DialogDescription>
+        </WideDialogHeader>
+        <form noValidate onSubmit={(e) => void submit(e)} className="flex min-h-0 flex-1 flex-col">
+          <WideDialogBody className="grid content-start gap-x-8 gap-y-6 md:grid-cols-2">
+            {problem && !Object.keys(errors).length && (
+              <Alert variant="destructive" className="md:col-span-full">
+                <CircleAlert aria-hidden />
+                <AlertDescription>{problemMessage(problem)}</AlertDescription>
+              </Alert>
+            )}
+
+            <WideDialogSection title="Khách & dịch vụ">
+              <ContactPicker idPrefix="wl" value={contact} onChange={setContact} allowNew={false} errors={errors} disabled={saving} />
+              <Field id="wl-service" label="Dịch vụ" error={errors.catalogItemId}>
+                <SearchSelect
+                  id="wl-service"
+                  value={serviceId}
+                  onChange={setServiceId}
+                  options={serviceOptions}
+                  placeholder={services.length === 0 ? "Chưa có dịch vụ trong Danh mục" : "Chọn dịch vụ"}
+                  searchPlaceholder="Tìm dịch vụ…"
+                  listLabel="Dịch vụ"
+                  disabled={saving || services.length === 0}
+                  invalid={Boolean(errors.catalogItemId)}
+                />
+              </Field>
+              <Field id="wl-staff" label="Nhân viên mong muốn" error={errors.staffMemberId}>
+                <Select value={staffId ?? AUTO} onValueChange={(v) => setStaffId(v === AUTO ? null : v)} disabled={saving}>
+                  <SelectTrigger id="wl-staff" className="h-11 w-full sm:h-9">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={AUTO}>Ai cũng được</SelectItem>
+                    {staff.map((s) => (
+                      <SelectItem key={s.id} value={s.id}>
+                        {s.displayName}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </Field>
+            </WideDialogSection>
+
+            <WideDialogSection title="Khách muốn đến lúc nào">
+              <Field id="wl-date" label="Ngày" error={errors.preferredFrom ?? errors.preferredTo}>
+                <DateInput
+                  id="wl-date"
+                  value={date}
+                  min={today}
+                  disabled={saving}
+                  onChange={(value) => setDate(value)}
+                  aria-invalid={Boolean(errors.preferredFrom ?? errors.preferredTo)}
+                  className="h-11 sm:h-9 sm:max-w-56"
+                />
+              </Field>
+              <div className="flex flex-col gap-1.5">
+                <span className="text-sm font-medium">Chờ trong</span>
+                <FilterPills label="Chờ trong" variant="soft" value={span} options={waitlistSpans} onChange={setSpan} />
+              </div>
+              {span === "1" && (
+                <div className="flex flex-col gap-1.5">
+                  <span className="text-sm font-medium">Khung giờ</span>
+                  <FilterPills label="Khung giờ" variant="soft" value={part} options={waitlistParts} onChange={setPart} />
+                </div>
+              )}
+              {range && (
+                <p role="status" className={cn("rounded-xl px-3 py-2 text-sm text-pretty", passed ? "bg-warning/10 text-warning" : "bg-muted/60")}>
+                  {passed ? "Khung giờ này đã qua. Chọn ngày hoặc khung giờ khác." : <>Có chỗ trống trong lúc này thì báo: <span className="font-medium">{waitlistSummary(date, span, part)}</span>.</>}
+                </p>
+              )}
+              <Field id="wl-note" label="Ghi chú" error={errors.note}>
+                <Textarea id="wl-note" rows={2} maxLength={1000} value={note} disabled={saving} onChange={(e) => setNote(e.target.value)} aria-invalid={Boolean(errors.note)} />
+              </Field>
+            </WideDialogSection>
+          </WideDialogBody>
+
+          <WideDialogFooter>
             <Button type="button" variant="outline" className="h-11 sm:h-9" disabled={saving} onClick={onClose}>
               Hủy
             </Button>
@@ -304,9 +346,9 @@ function AddWaitlistDialog({
               {saving && <LoaderCircle className="animate-spin motion-reduce:animate-none" aria-hidden />}
               {saving ? "Đang lưu..." : "Thêm"}
             </Button>
-          </DialogFooter>
+          </WideDialogFooter>
         </form>
-      </DialogContent>
+      </WideDialogContent>
     </Dialog>
   );
 }
