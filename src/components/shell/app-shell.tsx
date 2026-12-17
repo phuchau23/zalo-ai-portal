@@ -89,7 +89,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   // Ctrl+B / Cmd+B: thu gọn hoặc mở rộng thanh bên.
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
-      if (event.key.toLowerCase() === "b" && (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey) {
+      // Trình duyệt tự điền ô nhập (autofill) phát sự kiện keydown KHÔNG có `key` → phải kiểm tra trước khi đọc.
+      if (typeof event.key === "string" && event.key.toLowerCase() === "b" && (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey) {
         event.preventDefault();
         toggleCollapsed();
       }
