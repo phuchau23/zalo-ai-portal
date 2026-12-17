@@ -71,8 +71,8 @@ export function SetupChecklist() {
       },
       {
         key: "zalo",
-        title: "Kết nối Zalo OA",
-        description: "Bước cuối: bot bắt đầu trả lời khách thật 24/7.",
+        title: "Kết nối Zalo",
+        description: "Bước cuối: kết nối Zalo OA hoặc nick Zalo cá nhân, bot bắt đầu trả lời khách thật 24/7.",
         href: "/channels",
         done: channels.ok && channels.data.connections.some((c) => c.status === "active"),
       },
@@ -85,7 +85,7 @@ export function SetupChecklist() {
   if (!next) return null;
 
   return (
-    <section aria-labelledby="setup" className="surface relative isolate flex flex-col gap-5 overflow-hidden rounded-2xl p-5 sm:p-6">
+    <section aria-labelledby="setup" className="glass-card isolate flex flex-col gap-5 overflow-hidden p-5 sm:p-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-start gap-3">
           <IconTile icon={Rocket} variant="solid" size="md" />
@@ -120,10 +120,10 @@ export function SetupChecklist() {
                 className={cn(
                   "group flex h-full items-start gap-3 rounded-xl border p-3.5 transition-[background-color,border-color,box-shadow] focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
                   isNext
-                    ? "border-primary/40 bg-accent/60 shadow-glow hover:bg-accent"
+                    ? "border-foreground/30 bg-card-base/80 hover:bg-card-base"
                     : step.done
-                      ? "border-border/60 bg-muted/20 hover:bg-muted/50"
-                      : "border-border/70 hover:border-primary/25 hover:bg-muted/50",
+                      ? "border-white/50 bg-card-base/30 hover:bg-card-base/55"
+                      : "border-white/70 bg-card-base/45 hover:border-foreground/15 hover:bg-card-base/70",
                 )}
               >
                 <span
