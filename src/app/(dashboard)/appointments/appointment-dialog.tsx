@@ -168,7 +168,8 @@ export function AppointmentDialog({
     };
 
     if (repeat) {
-      const result = await call(() => api.POST("/appointments/series", { body: { first: body, intervalDays, occurrences } }));
+      const startTimes = Array.from({ length: occurrences }, (_, i) => new Date(Date.parse(startAt) + i * intervalDays * 86_400_000).toISOString());
+      const result = await call(() => api.POST("/appointments/series", { body: { first: body, cycleDays: intervalDays, startTimes } }));
       setSaving(false);
       if (!result.ok) return setProblem(result.problem);
       setOutcomes(result.data);

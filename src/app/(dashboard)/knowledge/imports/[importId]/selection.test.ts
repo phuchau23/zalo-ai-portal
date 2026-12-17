@@ -12,6 +12,7 @@ function item(partial: Partial<KnowledgeDiffItem> & Pick<KnowledgeDiffItem, "key
     similarity: null,
     defaultSelected: partial.type === "added" || partial.type === "changed",
     changes: [],
+    losesMedicalReview: false,
     ...partial,
   };
 }
