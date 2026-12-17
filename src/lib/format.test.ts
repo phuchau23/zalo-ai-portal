@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { formatBytes, formatFieldValue, formatMoney } from "./format";
+import { formatBytes, formatFieldValue, formatMoney, formatVnDayMonth, formatVnDayTime } from "./format";
+
+describe("Vietnam day formats", () => {
+  it("uses Vietnam time and a slash between day and month", () => {
+    expect(formatVnDayMonth("2026-11-19T18:00:00Z")).toBe("20/11");
+    expect(formatVnDayTime("2026-11-16T03:05:00Z")).toBe("16/11 10:05");
+    expect(formatVnDayTime(Date.parse("2026-01-01T00:00:00Z"))).toBe("01/01 07:00");
+    expect(formatVnDayMonth("nope")).toBe("");
+  });
+});
 
 describe("format", () => {
   it("formats VND", () => {
