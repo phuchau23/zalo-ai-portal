@@ -90,7 +90,7 @@ const triggerVariants: Record<TabsListVariant, string> = {
   default:
     "h-full flex-1 rounded-md px-2.5 text-foreground/60 hover:text-foreground data-active:text-foreground",
   line: "h-10 flex-none rounded-none px-0.5 hover:text-foreground data-active:text-primary",
-  pill: "h-9 flex-none rounded-full px-4 text-foreground/65 hover:bg-muted/70 hover:text-foreground data-active:text-white data-active:hover:bg-transparent pointer-coarse:h-10",
+  pill: "h-9 flex-none rounded-full px-4 text-foreground/65 hover:bg-muted/70 hover:text-foreground data-active:text-white data-active:hover:bg-transparent data-active:hover:text-white pointer-coarse:h-10",
 }
 
 const indicatorVariants: Record<TabsListVariant, string> = {
