@@ -2,7 +2,6 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import {
-  ArrowUpRight,
   Banknote,
   CircleAlert,
   CircleCheck,
@@ -19,21 +18,22 @@ import {
 } from "lucide-react";
 import { AnimatedNumber } from "@/components/common/animated-number";
 import { Field } from "@/components/common/field";
+import { MoneyInput } from "@/components/common/money-input";
 import { IconTile } from "@/components/common/icon-tile";
 import { SectionHeader } from "@/components/common/page-header";
 import { EmptyState, ErrorState, LoadingRows } from "@/components/common/states";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import { call } from "@/lib/api/call";
 import { api, type CashShift } from "@/lib/api/client";
 import { problemMessage, type ApiProblem } from "@/lib/api/problem";
 import { formatDateTime, formatMoney } from "@/lib/format";
+import { durationLabel, minutesBetween } from "@/lib/reports";
 import { shiftDifference } from "@/lib/sales";
-import { useApiData } from "@/lib/use-api-data";
+import { useApiData, useNow } from "@/lib/use-api-data";
 import { cn } from "@/lib/utils";
 
 /** Ca thu ngân của một chi nhánh: ca đang mở (hoặc form mở ca), chốt ca, lịch sử. */
@@ -69,46 +69,7 @@ export function CashShiftSection({ branchId }: { branchId: string }) {
       ) : current.loading && shift === undefined ? (
         <LoadingRows rows={2} columns={3} label="Đang tải ca thu ngân" />
       ) : shift ? (
-        <section className="surface relative isolate flex flex-col gap-5 overflow-hidden rounded-2xl p-5">
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div className="flex items-center gap-3">
-              <IconTile icon={LockOpen} tone="success" variant="solid" size="lg" />
-              <div className="flex flex-col gap-0.5">
-                <h2 className="flex items-center gap-2 text-base font-semibold">
-                  Ca đang mở
-                  <span className="relative flex size-2" aria-hidden>
-                    <span className="absolute inset-0 animate-ping-soft rounded-full bg-success motion-reduce:hidden" />
-                    <span className="relative size-2 rounded-full bg-success" />
-                  </span>
-                </h2>
-                <p className="text-sm text-muted-foreground tabular">
-                  Mở lúc {formatDateTime(shift.openedAt)} · Tiền đầu ca {formatMoney(shift.openingCash)}
-                </p>
-              </div>
-            </div>
-            <Button className="h-11 sm:h-9" onClick={() => setClosing(true)}>
-              <Lock aria-hidden />
-              Chốt ca
-            </Button>
-          </div>
-
-          <div className="flex flex-col gap-1 rounded-2xl border border-success/20 bg-success/[0.06] px-4 py-3">
-            <span className="text-xs font-medium text-muted-foreground">Tiền mặt dự kiến trong két</span>
-            <span className="text-3xl font-bold tracking-tight">
-              <AnimatedNumber value={shift.openingCash + shift.cashIn - shift.cashOut} format={formatMoney} />
-            </span>
-            <span className="text-xs text-muted-foreground">= đầu ca + thu tiền mặt − chi tiền mặt</span>
-          </div>
-
-          <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-3 lg:grid-cols-6">
-            <Stat label="Thu tiền mặt" value={formatMoney(shift.cashIn)} icon={Banknote} />
-            <Stat label="Chi tiền mặt" value={formatMoney(shift.cashOut)} icon={ArrowUpRight} />
-            <Stat label="Chuyển khoản" value={formatMoney(shift.transfer)} icon={Landmark} />
-            <Stat label="Thẻ" value={formatMoney(shift.card)} icon={CreditCard} />
-            <Stat label="Thẻ trả trước" value={formatMoney(shift.wallet)} icon={Wallet} />
-            <Stat label="Hóa đơn" value={String(shift.invoiceCount)} icon={Receipt} />
-          </dl>
-        </section>
+        <OpenShift shift={shift} onClose={() => setClosing(true)} />
       ) : (
         <OpenShiftForm branchId={branchId} onOpened={changed} />
       )}
@@ -124,8 +85,26 @@ export function CashShiftSection({ branchId }: { branchId: string }) {
         ) : history.data.length === 0 ? (
           <EmptyState icon={Clock} title="Chưa có ca nào" description="Mở ca đầu ngày với số tiền mặt trong két, cuối ngày chốt ca để đối chiếu." />
         ) : (
-          <div className="overflow-hidden rounded-2xl border bg-card shadow-card">
-            <Table>
+          <div className="surface overflow-hidden">
+            {/* Điện thoại: mỗi ca một dòng gọn (bảng 7 cột không vừa 375px). */}
+            <ul className="flex flex-col divide-y md:hidden">
+              {history.data.map((s) => (
+                <li key={s.id} className="flex items-center justify-between gap-3 px-4 py-3">
+                  <div className="flex min-w-0 flex-col gap-0.5">
+                    <span className="text-sm font-medium tabular">
+                      {formatDateTime(s.openedAt)}
+                      {s.closedAt && <span className="font-normal text-muted-foreground"> → {formatDateTime(s.closedAt)}</span>}
+                    </span>
+                    <span className="text-xs text-muted-foreground tabular">
+                      Đầu ca {formatMoney(s.openingCash)}
+                      {s.countedCash !== null && ` · đếm được ${formatMoney(s.countedCash)}`} · {s.invoiceCount} hóa đơn
+                    </span>
+                  </div>
+                  {s.closedAt ? <ShiftDiff shift={s} /> : <Badge variant="success">Đang mở</Badge>}
+                </li>
+              ))}
+            </ul>
+            <Table className="max-md:hidden">
               <TableHeader>
                 <TableRow>
                   <TableHead>Mở</TableHead>
@@ -141,7 +120,6 @@ export function CashShiftSection({ branchId }: { branchId: string }) {
               </TableHeader>
               <TableBody>
                 {history.data.map((s) => {
-                  const diff = shiftDifference(s.expectedCash, s.countedCash);
                   return (
                     <TableRow key={s.id}>
                       <TableCell className="tabular whitespace-nowrap">{formatDateTime(s.openedAt)}</TableCell>
@@ -152,13 +130,7 @@ export function CashShiftSection({ branchId }: { branchId: string }) {
                       <TableCell className="tabular text-right">{s.expectedCash === null ? "—" : formatMoney(s.expectedCash)}</TableCell>
                       <TableCell className="tabular text-right">{s.countedCash === null ? "—" : formatMoney(s.countedCash)}</TableCell>
                       <TableCell className="tabular text-right">
-                        {diff === null ? (
-                          <span className="text-muted-foreground">—</span>
-                        ) : diff === 0 ? (
-                          <Badge variant="success">Khớp</Badge>
-                        ) : (
-                          <Badge variant="destructive">{`${diff > 0 ? "+" : "−"}${formatMoney(Math.abs(diff))}`}</Badge>
-                        )}
+                        <ShiftDiff shift={s} />
                       </TableCell>
                       <TableCell className="tabular hidden text-right lg:table-cell">{s.invoiceCount}</TableCell>
                     </TableRow>
@@ -185,14 +157,119 @@ export function CashShiftSection({ branchId }: { branchId: string }) {
   );
 }
 
-function Stat({ label, value, icon: Icon }: { label: string; value: string; icon: LucideIcon }) {
+/**
+ * Ca đang mở (thiết kế lại 2026-12-02): bên trái là két tiền mặt viết như một phép tính trong sổ (đầu ca + thu − chi = nên có trong két)
+ * — đúng con số thu ngân sẽ đếm khi chốt ca; bên phải là tiền thu qua hình thức khác (không nằm trong két) và số hóa đơn.
+ */
+function OpenShift({ shift, onClose }: { shift: CashShift; onClose: () => void }) {
+  const now = useNow(60_000);
+  const expected = shift.openingCash + shift.cashIn - shift.cashOut;
   return (
-    <div className="flex flex-col gap-1 rounded-xl border bg-muted/30 px-3 py-2.5">
-      <dt className="flex items-center gap-1.5 text-xs text-muted-foreground">
-        <Icon className="size-3.5 shrink-0" aria-hidden />
+    <section aria-labelledby="open-shift-title" className="surface relative isolate flex flex-col overflow-hidden">
+      <header className="flex flex-wrap items-center justify-between gap-4 p-5">
+        <div className="flex min-w-0 items-center gap-3">
+          <IconTile icon={LockOpen} tone="success" variant="solid" size="lg" />
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <h2 id="open-shift-title" className="flex items-center gap-2 text-base font-semibold">
+              Ca đang mở
+              <span className="relative flex size-2" aria-hidden>
+                <span className="absolute inset-0 animate-ping-soft rounded-full bg-success motion-reduce:hidden" />
+                <span className="relative size-2 rounded-full bg-success" />
+              </span>
+            </h2>
+            <p className="text-sm text-muted-foreground tabular">
+              Mở lúc {formatDateTime(shift.openedAt)} · đã mở {durationLabel(minutesBetween(shift.openedAt, null, now))}
+            </p>
+          </div>
+        </div>
+        <Button className="h-11 w-full sm:h-9 sm:w-auto" onClick={onClose}>
+          <Lock aria-hidden />
+          Chốt ca
+        </Button>
+      </header>
+
+      <div className="grid border-t lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+        <div className="flex flex-col gap-3 p-5 lg:border-r">
+          <h3 className="flex items-center gap-2 text-sm font-medium">
+            <Banknote className="size-4 text-muted-foreground" aria-hidden />
+            Két tiền mặt
+          </h3>
+          <dl className="flex flex-col divide-y divide-dashed text-sm">
+            <LedgerRow label="Tiền đầu ca" value={shift.openingCash} />
+            <LedgerRow sign="+" label="Thu tiền mặt" value={shift.cashIn} />
+            <LedgerRow sign="−" label="Chi tiền mặt" value={shift.cashOut} />
+          </dl>
+          <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2 border-t-2 border-foreground/80 pt-3">
+            <p className="flex flex-col gap-0.5">
+              <span className="text-sm font-medium">Nên có trong két</span>
+              <span className="text-xs text-muted-foreground">Cuối ca đếm tiền, bấm Chốt ca để so.</span>
+            </p>
+            <span className="num-display rounded-xl bg-lime px-3 py-1.5 text-4xl text-lime-foreground sm:text-5xl">
+              <AnimatedNumber value={expected} format={formatMoney} />
+            </span>
+          </div>
+        </div>
+
+        <div className="flex flex-col gap-3 border-t p-5 lg:border-t-0">
+          <h3 className="flex flex-wrap items-baseline justify-between gap-x-2 text-sm font-medium">
+            Thu qua hình thức khác
+            <span className="text-xs font-normal text-muted-foreground">không nằm trong két</span>
+          </h3>
+          <dl className="flex flex-col gap-1">
+            <MethodRow icon={Landmark} label="Chuyển khoản" value={shift.transfer} />
+            <MethodRow icon={CreditCard} label="Thẻ ngân hàng" value={shift.card} />
+            <MethodRow icon={Wallet} label="Thẻ trả trước" hint="trừ vào tiền khách đã nạp" value={shift.wallet} />
+          </dl>
+          <p className="mt-auto flex items-center gap-2 border-t pt-3 text-sm text-muted-foreground">
+            <Receipt className="size-4" aria-hidden />
+            <span>
+              <span className="font-semibold text-foreground tabular">{shift.invoiceCount}</span> hóa đơn trong ca
+            </span>
+          </p>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/** Lệch của một ca đã chốt: Khớp / +thừa / −thiếu; chưa chốt thì gạch. */
+function ShiftDiff({ shift }: { shift: CashShift }) {
+  const diff = shiftDifference(shift.expectedCash, shift.countedCash);
+  if (diff === null) return <span className="text-muted-foreground">—</span>;
+  if (diff === 0) return <Badge variant="success">Khớp</Badge>;
+  return <Badge variant="destructive">{`${diff > 0 ? "+" : "−"}${formatMoney(Math.abs(diff))}`}</Badge>;
+}
+
+/** Một dòng của phép tính két: dấu (+/−) · tên khoản · số tiền canh phải. */
+function LedgerRow({ sign, label, value }: { sign?: "+" | "−"; label: string; value: number }) {
+  return (
+    <div className="flex items-baseline justify-between gap-x-3 py-2.5">
+      <dt className="flex min-w-0 items-baseline gap-2 text-muted-foreground">
+        <span aria-hidden className="w-3 shrink-0 text-base font-semibold">
+          {sign}
+        </span>
         {label}
       </dt>
-      <dd className="tabular font-semibold">{value}</dd>
+      <dd className={cn("font-semibold tabular", value === 0 && sign && "text-muted-foreground")}>
+        {sign && <span className="sr-only">{sign === "+" ? "cộng " : "trừ "}</span>}
+        {formatMoney(value)}
+      </dd>
+    </div>
+  );
+}
+
+/** Tiền thu qua một hình thức không vào két (chuyển khoản, thẻ...). */
+function MethodRow({ icon: Icon, label, hint, value }: { icon: LucideIcon; label: string; hint?: string; value: number }) {
+  return (
+    <div className="flex items-center justify-between gap-3 py-2">
+      <dt className="flex min-w-0 items-center gap-3">
+        <IconTile icon={Icon} tone="primary" size="sm" />
+        <span className="flex min-w-0 flex-col">
+          <span className="text-sm">{label}</span>
+          {hint && <span className="text-xs text-muted-foreground">{hint}</span>}
+        </span>
+      </dt>
+      <dd className={cn("text-sm font-semibold tabular", value === 0 && "text-muted-foreground")}>{formatMoney(value)}</dd>
     </div>
   );
 }
@@ -225,15 +302,11 @@ function OpenShiftForm({ branchId, onOpened }: { branchId: string; onOpened: () 
       </div>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
         <Field id="shift-opening" label="Tiền mặt đầu ca" error={problem?.fieldErrors.openingCash} className="sm:w-60">
-          <Input
+          <MoneyInput
             id="shift-opening"
-            type="number"
-            inputMode="numeric"
-            min={0}
-            step={1000}
             value={openingCash}
             disabled={saving}
-            onChange={(e) => setOpeningCash(e.target.value)}
+            onValueChange={setOpeningCash}
             aria-invalid={Boolean(problem?.fieldErrors.openingCash)}
             className="h-11 sm:h-9"
           />
@@ -282,15 +355,11 @@ function CloseShiftDialog({ shift, onClose, onClosed }: { shift: CashShift; onCl
         </DialogHeader>
         <form noValidate onSubmit={(e) => void submit(e)} className="flex flex-col gap-4">
           <Field id="shift-counted" label="Tiền mặt đếm được" error={problem?.fieldErrors.countedCash}>
-            <Input
+            <MoneyInput
               id="shift-counted"
-              type="number"
-              inputMode="numeric"
-              min={0}
-              step={1000}
               value={countedCash}
               disabled={saving}
-              onChange={(e) => setCountedCash(e.target.value)}
+              onValueChange={setCountedCash}
               aria-invalid={Boolean(problem?.fieldErrors.countedCash)}
               className="h-11 sm:h-9"
             />
