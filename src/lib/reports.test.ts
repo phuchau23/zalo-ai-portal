@@ -109,6 +109,12 @@ describe("số liệu", () => {
     expect(idx.length).toBeLessThanOrEqual(6);
   });
 
+  it("nhãn cuối không dính nhãn trước (30 ngày, bước 2)", () => {
+    const idx = tickIndexes(30, 16);
+    for (let i = 1; i < idx.length; i++) expect(idx[i] - idx[i - 1]).toBeGreaterThanOrEqual(2);
+    expect(idx.at(-1)).toBe(29);
+  });
+
   it("sắp xếp ổn định, chữ theo tiếng Việt", () => {
     const rows = [{ n: "Đào", v: 2 }, { n: "An", v: 2 }, { n: "Bình", v: 5 }];
     expect(sortBy(rows, (r) => r.v, "desc").map((r) => r.n)).toEqual(["Bình", "Đào", "An"]);
