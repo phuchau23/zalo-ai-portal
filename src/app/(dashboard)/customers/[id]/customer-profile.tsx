@@ -15,10 +15,11 @@ import {
   Download,
   History,
   LoaderCircle,
-  MessageSquareText,
   MessagesSquare,
   NotebookPen,
   Phone,
+  Plus,
+  Repeat,
   Settings2,
   ShieldCheck,
   Tag,
@@ -27,11 +28,13 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
+import { ContactSourceText } from "@/components/common/contact-source";
+import { HashLink } from "@/components/common/hash-link";
 import { IconTile } from "@/components/common/icon-tile";
 import { PageHeader } from "@/components/common/page-header";
 import { LeadStatusBadge } from "@/components/common/lead-status-badge";
 import { PersonAvatar } from "@/components/common/person-avatar";
-import { EmptyState, ErrorState } from "@/components/common/states";
+import { ErrorState } from "@/components/common/states";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -44,18 +47,24 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { DateInput } from "@/components/ui/date-input";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useSession } from "@/components/session/session-provider";
 import { call, type ApiResult } from "@/lib/api/call";
-import { api, type Appointment, type ContactDetail, type ContactNote } from "@/lib/api/client";
+import { api, type Appointment, type ContactDetail, type ContactNote, type CustomerPackage, type InvoiceSummary, type Wallet as WalletInfo } from "@/lib/api/client";
 import { problemMessage, type ApiProblem } from "@/lib/api/problem";
-import { dateKeyOf, defaultTimeZone, formatDateTimeTz, isTerminal, safeTimeZone, serviceNames, splitByNow, statusLabel } from "@/lib/appointments";
+import { appointmentHref, dateKeyOf, defaultTimeZone, formatDayShort, formatTime, isTerminal, safeTimeZone, serviceNames, splitByNow, statusLabel, todayKey } from "@/lib/appointments";
 import {
+  activePackageSummary,
   careStatusLabels,
+  customerDebt,
+  groupUpcoming,
+  isOverdueBooking,
   followUpPresets,
+  followUpTimes,
   formatDay,
   formatVnTime,
   leadStatuses,
@@ -68,12 +77,13 @@ import {
   triggerLabel,
   vnLocalToIso,
 } from "@/lib/customers";
-import { formatDateTime } from "@/lib/format";
+import { conversationChannelText } from "@/lib/channels";
+import { formatDateTime, formatMoney } from "@/lib/format";
 import { useApiData, useNow } from "@/lib/use-api-data";
 import { cn } from "@/lib/utils";
 import { SuggestionCard } from "../../care/suggestion-card";
 import { elapsed } from "../../inbox/inbox-utils";
-import { CustomerInvoicesSection, CustomerPackagesSection, CustomerWalletSection } from "./sales-sections";
+import { CustomerInvoicesSection, CustomerPackagesSection, CustomerWalletSection, type SectionData } from "./sales-sections";
 
 const autoStatus = "auto";
 
@@ -96,6 +106,16 @@ export function CustomerProfile({ contactId }: { contactId: string }) {
   const now = useNow();
   const [actionProblem, setActionProblem] = useState<ApiProblem | null>(null);
   const [analyzing, setAnalyzing] = useState<"idle" | "busy" | "queued">("idle");
+  const [noteOpen, setNoteOpen] = useState(false);
+
+  // Lịch, gói, thẻ, hóa đơn tải một lần ở đây: dùng cho cả dải tóm tắt đầu trang lẫn các mục bên dưới (chủ dự án 2026-12-01).
+  const settings = useApiData(() => call(() => api.GET("/tenant/crm-settings")));
+  const timeZone = safeTimeZone(settings.data?.timeZone ?? defaultTimeZone);
+  const appointments = useApiData(() => loadAppointments(contactId));
+  const packages = useApiData(() => call(() => api.GET("/customer-packages", { params: { query: { contactId } } })));
+  const wallet = useApiData(() => call(() => api.GET("/contacts/{contactId}/wallet", { params: { path: { contactId } } })));
+  // BE mặc định chỉ trả hóa đơn 30 ngày gần nhất → hỏi 3 năm để công nợ và "10 hóa đơn gần nhất" đúng với khách quen.
+  const invoices = useApiData(() => call(() => api.GET("/invoices", { params: { query: { contactId, from: new Date(Date.now() - 3 * 365 * day).toISOString() } } })));
 
   useEffect(() => {
     reload();
@@ -134,6 +154,11 @@ export function CustomerProfile({ contactId }: { contactId: string }) {
   const latest = data.conversations[0];
   const openSuggestions = data.suggestions.filter((s) => s.status === "open");
   const pastSuggestions = data.suggestions.filter((s) => s.status !== "open");
+  const reloadMoney = () => {
+    packages.reload();
+    wallet.reload();
+    invoices.reload();
+  };
 
   async function patch(body: { leadStatus?: string | null; tags?: string[] | null; proactiveEnabled?: boolean | null; salutation?: string | null }) {
     setActionProblem(null);
@@ -170,27 +195,37 @@ export function CustomerProfile({ contactId }: { contactId: string }) {
         Khách hàng
       </Link>
 
-      {/* Thẻ đầu hồ sơ: ảnh chữ cái lớn, tên, trạng thái, vài con số nhanh và việc hay làm. */}
-      <section aria-labelledby="customer-name" className="surface relative isolate overflow-hidden rounded-2xl">
-        <div aria-hidden className="absolute inset-x-0 top-0 -z-10 h-28 bg-brand-gradient opacity-[0.13]" />
-        <div className="flex flex-col gap-5 p-5 sm:p-6 md:flex-row md:items-end">
-          <PersonAvatar name={c.name} size="xl" />
+      {/* Thẻ đầu hồ sơ: ai (tên, trạng thái, liên lạc) + việc hay làm; dải dưới trả lời ngay 4 câu nhân viên hay hỏi: lịch tới khi nào,
+          gói còn mấy buổi, thẻ còn bao nhiêu, có nợ không — bấm ô nào nhảy tới mục đó. */}
+      <section aria-labelledby="customer-name" className="surface overflow-hidden rounded-2xl">
+        <div className="flex flex-col gap-5 p-5 sm:p-6 md:flex-row md:items-center">
+          <PersonAvatar name={c.name} size="xl" src={c.avatarUrl} />
           <div className="flex min-w-0 flex-1 flex-col gap-2">
-            <h1 id="customer-name" className="text-2xl leading-tight font-bold tracking-tight text-balance sm:text-[28px]">
+            <h1 id="customer-name" className="font-display text-2xl leading-tight font-semibold tracking-tight text-balance [overflow-wrap:anywhere] sm:text-[28px]">
               {c.name}
             </h1>
-            <div className="flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground">
+            <div className="flex flex-wrap items-center gap-1.5">
               <LeadStatusBadge status={c.leadStatus} manual={c.leadStatusManual} />
-              {c.isTest && <Badge variant="outline">Chat thử</Badge>}
               {c.tags.map((t) => (
                 <Badge key={t} variant="secondary">
                   {t}
                 </Badge>
               ))}
-              {c.salutation && <span className="text-xs">Bot gọi là “{c.salutation}”</span>}
             </div>
+            <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
+              <ContactSourceText source={c.source} origin={c.origin} className="text-sm" />
+              <span className="tabular inline-flex items-center gap-1.5">
+                <Phone className="size-3.5 shrink-0" aria-hidden />
+                {c.phone ?? "Chưa có số điện thoại"}
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <Clock3 className="size-3.5 shrink-0" aria-hidden />
+                {c.lastCustomerMessageAt ? `Nhắn lần cuối ${elapsed(c.lastCustomerMessageAt, now)} trước` : "Chưa nhắn tin"}
+              </span>
+              {c.salutation && <span>Bot gọi khách là “{c.salutation}”</span>}
+            </p>
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2 max-sm:[&>*]:flex-1">
             {latest && (
               <Link href={`/inbox?c=${latest.id}`} className={cn(buttonVariants({ variant: "outline" }), "h-11 sm:h-9")}>
                 <MessagesSquare aria-hidden />
@@ -205,12 +240,14 @@ export function CustomerProfile({ contactId }: { contactId: string }) {
             )}
           </div>
         </div>
-        <dl className="grid grid-cols-2 border-t sm:grid-cols-4 [&>div]:border-border/70 [&>div:nth-child(odd)]:border-r sm:[&>div]:border-r sm:[&>div:last-child]:border-r-0 [&>div:nth-child(-n+2)]:border-b sm:[&>div:nth-child(-n+2)]:border-b-0">
-          <Fact icon={Phone} label="Số điện thoại" value={c.phone ?? "Chưa có"} muted={!c.phone} />
-          <Fact icon={Clock3} label="Nhắn lần cuối" value={c.lastCustomerMessageAt ? `${elapsed(c.lastCustomerMessageAt, now)} trước` : "Chưa nhắn"} muted={!c.lastCustomerMessageAt} />
-          <Fact icon={MessageSquareText} label="Hội thoại" value={`${data.conversations.length}`} />
-          <Fact icon={NotebookPen} label="Ghi chú chăm sóc" value={`${data.notes.length}`} />
-        </dl>
+        <ProfileGlance
+          timeZone={timeZone}
+          now={now}
+          appointments={appointments.data}
+          packages={packages.data}
+          wallet={wallet.data}
+          invoices={invoices.data}
+        />
       </section>
 
       {actionProblem && (
@@ -232,29 +269,48 @@ export function CustomerProfile({ contactId }: { contactId: string }) {
             <SuggestionCard key={`${s.id}-${s.updatedAt}`} suggestion={s} members={members} isOwner={isOwner} now={now} onChanged={reload} showContact={false} />
           ))}
 
-          <CustomerAppointments contactId={contactId} now={now} />
+          <CustomerAppointments contactId={contactId} now={now} timeZone={timeZone} state={appointments} />
 
-          <CustomerPackagesSection contactId={contactId} />
+          <CustomerPackagesSection state={packages} />
 
-          <CustomerWalletSection contactId={contactId} />
+          <CustomerWalletSection contactId={contactId} state={wallet} />
 
-          <CustomerInvoicesSection contactId={contactId} />
+          <CustomerInvoicesSection state={invoices} onChanged={reloadMoney} />
 
           <section aria-labelledby="journal" className="surface flex flex-col gap-5 rounded-2xl p-5">
             <div className="flex items-start gap-3">
               <IconTile icon={NotebookPen} size="sm" />
-              <div className="flex flex-col gap-0.5">
+              <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <h2 id="journal" className="text-base font-semibold tracking-tight">
                   Nhật ký chăm sóc
                 </h2>
                 <p className="text-sm text-pretty text-muted-foreground">
-                  Ghi lại khách đã làm gì (dịch vụ đã dùng, lịch hẹn...). Đặt &quot;lúc chăm sóc lại&quot; để tới giờ đó AI tự nhắn hỏi thăm khách; chuyện cần người (phàn nàn, sức khỏe...) thì hiện ở trang Cần chăm sóc kèm tin nháp.
+                  Ghi lại khách đã làm gì. Có đặt &quot;lúc chăm sóc lại&quot; thì tới giờ AI tự nhắn hỏi thăm; chuyện cần người (phàn nàn, sức khỏe...) sẽ hiện ở trang Cần chăm sóc.
                 </p>
               </div>
+              {!noteOpen && (
+                <Button size="sm" variant="outline" className="h-11 shrink-0 rounded-full sm:h-8" onClick={() => setNoteOpen(true)}>
+                  <Plus aria-hidden />
+                  Thêm ghi chú
+                </Button>
+              )}
             </div>
-            <NoteForm contactId={contactId} onAdded={reload} />
+            {noteOpen && (
+              <NoteForm
+                contactId={contactId}
+                onCancel={() => setNoteOpen(false)}
+                onAdded={() => {
+                  setNoteOpen(false);
+                  reload();
+                }}
+              />
+            )}
             {data.notes.length === 0 ? (
-              <EmptyState compact icon={NotebookPen} title="Chưa có ghi chú" description="Ví dụ: “Đã làm massage 90 phút, hẹn tái khám” + ngày chăm sóc lại." />
+              !noteOpen && (
+                <p className="rounded-xl bg-muted/50 px-3 py-3 text-sm text-pretty text-muted-foreground">
+                  Chưa có ghi chú. Ví dụ: “Đã làm massage 90 phút, khách muốn quay lại sau 1 tuần” + lúc chăm sóc lại là mai 9:00.
+                </p>
+              )
             ) : (
               <ol className="relative flex flex-col gap-3 pl-8 before:absolute before:top-2 before:bottom-2 before:left-[13px] before:w-0.5 before:rounded-full before:bg-gradient-to-b before:from-primary/40 before:via-border before:to-transparent">
                 {data.notes.map((n) => (
@@ -399,79 +455,168 @@ const appointmentWindows: [number, number][] = [
   [0, 62],
 ];
 
-/** Lịch hẹn của khách: sắp tới + 5 lịch gần nhất đã qua (tính cả đã hủy). Bấm vào lịch → mở ngày đó trên trang Lịch hẹn. */
-function CustomerAppointments({ contactId, now }: { contactId: string; now: number }) {
-  const settings = useApiData(() => call(() => api.GET("/tenant/crm-settings")));
-  const timeZone = safeTimeZone(settings.data?.timeZone ?? defaultTimeZone);
-  // BE chỉ cho mỗi lần hỏi tối đa 62 ngày → hỏi song song 4 đoạn (~6 tháng trước, 2 tháng tới), gộp lại, bỏ trùng ở mép đoạn.
-  const { data, problem, reload } = useApiData(async (): Promise<ApiResult<Appointment[]>> => {
-    const start = Date.now();
-    const results = await Promise.all(
-      appointmentWindows.map(([from, to]) =>
-        call(() =>
-          api.GET("/appointments", {
-            params: {
-              query: {
-                contactId,
-                from: new Date(start + from * day).toISOString(),
-                to: new Date(start + to * day).toISOString(),
-                includeCancelled: true,
-              },
+/** BE chỉ cho mỗi lần hỏi tối đa 62 ngày → hỏi song song 4 đoạn (~6 tháng trước, 2 tháng tới), gộp lại, bỏ trùng ở mép đoạn. */
+async function loadAppointments(contactId: string): Promise<ApiResult<Appointment[]>> {
+  const start = Date.now();
+  const results = await Promise.all(
+    appointmentWindows.map(([from, to]) =>
+      call(() =>
+        api.GET("/appointments", {
+          params: {
+            query: {
+              contactId,
+              from: new Date(start + from * day).toISOString(),
+              to: new Date(start + to * day).toISOString(),
+              includeCancelled: true,
             },
-          }),
-        ),
+          },
+        }),
       ),
-    );
-    const failed = results.find((r) => !r.ok);
-    if (failed && !failed.ok) return failed;
-    const byId = new Map(results.flatMap((r) => (r.ok ? r.data : [])).map((a) => [a.id, a]));
-    return { ok: true, data: [...byId.values()] };
-  });
+    ),
+  );
+  const failed = results.find((r) => !r.ok);
+  if (failed && !failed.ok) return failed;
+  const byId = new Map(results.flatMap((r) => (r.ok ? r.data : [])).map((a) => [a.id, a]));
+  return { ok: true, data: [...byId.values()] };
+}
+
+/** "Hôm nay" / "Ngày mai" / "Còn 5 ngày" cho lịch sắp tới. */
+function daysUntil(startAt: string, timeZone: string, now: number): string {
+  const diff = Math.round((Date.parse(dateKeyOf(startAt, timeZone)) - Date.parse(todayKey(timeZone, now))) / day);
+  return diff <= 0 ? "Hôm nay" : diff === 1 ? "Ngày mai" : `Còn ${diff} ngày`;
+}
+
+/**
+ * Dải 4 ô dưới thẻ đầu hồ sơ. Mỗi ô là một liên kết nhảy tới mục chi tiết (#appointments, #packages...). Chưa tải xong thì hiện "…",
+ * không bịa số. Công nợ là tổng "còn phải thu" của các hóa đơn chưa hủy — số nguyên VND, không làm tròn.
+ */
+function ProfileGlance({
+  timeZone,
+  now,
+  appointments,
+  packages,
+  wallet,
+  invoices,
+}: {
+  timeZone: string;
+  now: number;
+  appointments?: Appointment[];
+  packages?: CustomerPackage[];
+  wallet?: WalletInfo;
+  invoices?: InvoiceSummary[];
+}) {
+  const next = appointments ? splitByNow(appointments.filter((a) => !isTerminal(a.status)), now, 0).upcoming[0] : undefined;
+  const pkg = packages ? activePackageSummary(packages) : null;
+  const debt = invoices ? customerDebt(invoices) : null;
+
+  return (
+    <ul className="grid grid-cols-2 border-t border-border/70 lg:grid-cols-4 [&>li]:border-border/70 [&>li:nth-child(odd)]:border-r [&>li:nth-child(-n+2)]:border-b lg:[&>li]:border-r lg:[&>li:last-child]:border-r-0 lg:[&>li:nth-child(-n+2)]:border-b-0">
+      <Glance
+        href="#appointments"
+        label="Lịch tới"
+        value={!appointments ? "…" : next ? `${formatTime(next.startAt, timeZone)} · ${formatDayShort(dateKeyOf(next.startAt, timeZone))}` : "Chưa có lịch"}
+        hint={next ? `${daysUntil(next.startAt, timeZone, now)} · ${next.staffName ?? "Chưa xếp người"}` : undefined}
+        muted={Boolean(appointments) && !next}
+      />
+      <Glance
+        href="#packages"
+        label="Gói liệu trình"
+        value={!pkg ? "…" : pkg.count > 0 ? `Còn ${pkg.remaining} buổi` : "Chưa có gói"}
+        hint={pkg && pkg.count > 0 ? (pkg.name ?? `${pkg.count} gói đang dùng`) : undefined}
+        muted={Boolean(pkg) && pkg?.count === 0}
+      />
+      <Glance
+        href="#wallet"
+        label="Thẻ trả trước"
+        value={!wallet ? "…" : formatMoney(wallet.balance)}
+        hint={wallet && wallet.transactions.length === 0 ? "Chưa nạp lần nào" : undefined}
+        muted={Boolean(wallet) && wallet?.balance === 0}
+      />
+      <Glance
+        href="#invoices"
+        label="Công nợ"
+        value={!debt ? "…" : debt.due > 0 ? formatMoney(debt.due) : "Không nợ"}
+        hint={!debt ? undefined : debt.due > 0 ? `${debt.owing} hóa đơn chưa thu đủ` : debt.invoices > 0 ? `${debt.invoices} hóa đơn` : "Chưa có hóa đơn"}
+        tone={debt && debt.due > 0 ? "warning" : undefined}
+        muted={Boolean(debt) && debt?.due === 0}
+      />
+    </ul>
+  );
+}
+
+function Glance({ href, label, value, hint, muted, tone }: { href: string; label: string; value: string; hint?: string; muted?: boolean; tone?: "warning" }) {
+  return (
+    <li className="min-w-0">
+      <HashLink
+        href={href}
+        className="flex h-full min-h-[4.5rem] flex-col justify-center gap-0.5 px-5 py-3 transition-colors hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none focus-visible:ring-inset"
+      >
+        <span className="text-[11px] font-medium text-muted-foreground">{label}</span>
+        <span className={cn("tabular truncate text-base font-semibold", muted && "font-medium text-muted-foreground", tone === "warning" && "text-warning")}>{value}</span>
+        {hint && <span className="truncate text-xs text-muted-foreground">{hint}</span>}
+      </HashLink>
+    </li>
+  );
+}
+
+/**
+ * Lịch hẹn của khách (chủ dự án 2026-12-01: lịch lặp lại hiện 8 dòng giống hệt nhau → dài, khó đọc):
+ * - "Lịch tới": lịch gần nhất, ô ngày nền chanh, ghi còn mấy ngày;
+ * - "Sau đó": các buổi cùng một chuỗi lặp lại gom một dòng (dịch vụ · giờ · người làm) + mỗi buổi một viên ngày (bấm mở ngày đó),
+ *   viên nào khác giờ chung thì ghi thêm giờ; lịch lẻ mỗi lịch một dòng;
+ * - "Đã qua": 5 lịch gần nhất; lịch quá giờ mà vẫn "Đã đặt" ghi "Quá giờ, chưa cập nhật" để nhân viên chốt (đã đến / vắng).
+ */
+function CustomerAppointments({ contactId, now, timeZone, state }: { contactId: string; now: number; timeZone: string; state: SectionData<Appointment[]> }) {
+  const { data, problem, reload } = state;
   const { upcoming, past } = splitByNow(data ?? [], now, 5);
+  const { next, groups } = groupUpcoming(upcoming);
+  const dayHref = (a: Appointment) => appointmentHref(a, timeZone);
 
   const row = (a: Appointment) => {
-    const status = statusLabel(a.status);
+    const overdue = isOverdueBooking(a, now);
+    const status = overdue ? { label: "Quá giờ, chưa cập nhật", variant: "warning" as const } : statusLabel(a.status);
     const muted = isTerminal(a.status) && a.status !== "done";
-    const [datePart, timePart] = splitDateTime(formatDateTimeTz(a.startAt, timeZone));
     return (
       <li key={a.id}>
         <Link
-          href={`/appointments?date=${dateKeyOf(a.startAt, timeZone)}`}
+          href={dayHref(a)}
           className={cn(
-            "group flex min-h-11 items-center gap-3 rounded-xl border border-border/70 bg-card px-3 py-2.5 text-sm transition-colors hover:border-primary/30 hover:bg-accent/40 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
+            "group flex min-h-11 items-center gap-3 rounded-xl px-2.5 py-2 text-sm transition-colors hover:bg-muted/60 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
             muted && "text-muted-foreground",
           )}
         >
-          <span
-            className={cn(
-              "flex w-16 shrink-0 flex-col items-center rounded-lg px-1 py-1 text-center leading-tight",
-              muted ? "bg-muted" : "bg-primary/10 text-primary",
-            )}
-          >
-            <span className={cn("tabular text-sm font-semibold", muted && "line-through")}>{timePart || datePart}</span>
-            {timePart && <span className="tabular text-[10px] font-medium opacity-80">{datePart}</span>}
+          <span className={cn("tabular flex w-[5.5rem] shrink-0 flex-col leading-tight", muted && "line-through decoration-1")}>
+            <span className="font-semibold">{formatDayShort(dateKeyOf(a.startAt, timeZone))}</span>
+            <span className="text-xs text-muted-foreground">{formatTime(a.startAt, timeZone)}</span>
           </span>
-          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="flex min-w-0 flex-1 flex-col">
             <span className="flex items-center gap-1.5">
               <span className="truncate font-medium">{serviceNames(a.items) || "—"}</span>
               {a.source === "bot" && <Bot className="size-3.5 shrink-0 text-ai" aria-label="Bot đặt" />}
             </span>
-            {a.staffName && <span className="truncate text-xs text-muted-foreground">{a.staffName}</span>}
+            <span className="truncate text-xs text-muted-foreground">{a.staffName ?? "Chưa xếp người"}</span>
+            {/* Điện thoại: nhãn trạng thái xuống dưới tên dịch vụ, không chiếm chỗ làm tên bị cắt còn "T…". */}
+            <Badge variant={status.variant} className="mt-1 sm:hidden">
+              {status.label}
+            </Badge>
           </span>
-          <Badge variant={status.variant}>{status.label}</Badge>
+          <Badge variant={status.variant} className="shrink-0 max-sm:hidden">
+            {status.label}
+          </Badge>
         </Link>
       </li>
     );
   };
 
   return (
-    <section aria-labelledby="appointments" className="surface flex flex-col gap-4 rounded-2xl p-5">
+    <section id="appointments" aria-labelledby="appointments-title" className="surface flex scroll-mt-6 flex-col gap-4 rounded-2xl p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-3">
           <IconTile icon={CalendarDays} size="sm" />
-          <h2 id="appointments" className="text-base font-semibold tracking-tight">
+          <h2 id="appointments-title" className="text-base font-semibold tracking-tight">
             Lịch hẹn
           </h2>
+          {upcoming.length > 0 && <span className="tabular text-xs text-muted-foreground">{upcoming.length} lịch sắp tới</span>}
         </div>
         <Link href={`/appointments?contactId=${contactId}`} className={cn(buttonVariants({ variant: "outline", size: "sm" }), "h-11 rounded-full sm:h-8")}>
           <CalendarPlus aria-hidden />
@@ -482,8 +627,8 @@ function CustomerAppointments({ contactId, now }: { contactId: string; now: numb
         <ErrorState problem={problem} onRetry={reload} />
       ) : !data ? (
         <div role="status" aria-label="Đang tải lịch hẹn" className="flex flex-col gap-2">
-          <div className="skeleton h-14 rounded-xl" />
-          <div className="skeleton h-14 rounded-xl opacity-70" />
+          <div className="skeleton h-16 rounded-xl" />
+          <div className="skeleton h-12 rounded-xl opacity-70" />
         </div>
       ) : data.length === 0 ? (
         <p className="flex items-center gap-2 rounded-xl bg-muted/50 px-3 py-3 text-sm text-muted-foreground">
@@ -491,17 +636,42 @@ function CustomerAppointments({ contactId, now }: { contactId: string; now: numb
           Khách chưa có lịch hẹn nào.
         </p>
       ) : (
-        <div className="flex flex-col gap-4">
-          {upcoming.length > 0 && (
-            <div className="flex flex-col gap-2">
-              <h3 className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">Sắp tới</h3>
-              <ul className="flex flex-col gap-2">{upcoming.map(row)}</ul>
+        <div className="flex flex-col gap-5">
+          {next && (
+            <Link
+              href={dayHref(next)}
+              className="group flex items-center gap-4 rounded-2xl border border-border/70 bg-card p-3 pr-4 transition-colors hover:border-foreground/20 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+            >
+              <span className="flex w-[4.75rem] shrink-0 flex-col items-center rounded-xl bg-lime px-2 py-2.5 text-lime-foreground">
+                <span className="text-[11px] font-semibold">{formatDayShort(dateKeyOf(next.startAt, timeZone))}</span>
+                <span className="num-display text-2xl leading-none">{formatTime(next.startAt, timeZone)}</span>
+              </span>
+              <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <span className="text-xs font-medium text-muted-foreground">Lịch tới · {daysUntil(next.startAt, timeZone, now)}</span>
+                <span className="flex items-center gap-1.5">
+                  <span className="font-semibold text-pretty">{serviceNames(next.items) || "—"}</span>
+                  {next.source === "bot" && <Bot className="size-3.5 shrink-0 text-ai" aria-label="Bot đặt" />}
+                </span>
+                <span className="text-sm text-muted-foreground">{next.staffName ?? "Chưa xếp người"}</span>
+              </span>
+              <Badge variant={statusLabel(next.status).variant} className="shrink-0 max-sm:hidden">
+                {statusLabel(next.status).label}
+              </Badge>
+              <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none" aria-hidden />
+            </Link>
+          )}
+
+          {groups.length > 0 && (
+            <div className="flex flex-col gap-1.5">
+              <h3 className="text-xs font-semibold text-muted-foreground">Sau đó</h3>
+              <ul className="flex flex-col gap-1">{groups.map((g) => (g.length === 1 ? row(g[0]) : <SeriesRow key={g[0].id} items={g} timeZone={timeZone} hrefOf={dayHref} />))}</ul>
             </div>
           )}
+
           {past.length > 0 && (
-            <div className="flex flex-col gap-2">
-              <h3 className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">Đã qua</h3>
-              <ul className="flex flex-col gap-2">{past.map(row)}</ul>
+            <div className="flex flex-col gap-1.5">
+              <h3 className="text-xs font-semibold text-muted-foreground">Đã qua</h3>
+              <ul className="flex flex-col gap-1">{past.map(row)}</ul>
             </div>
           )}
         </div>
@@ -510,11 +680,39 @@ function CustomerAppointments({ contactId, now }: { contactId: string; now: numb
   );
 }
 
-/** "08:30 15/10/2026" hoặc "15/10/2026 08:30" → [ngày, giờ] để hiện ô ngày-giờ gọn; định dạng lạ thì giữ nguyên. */
-function splitDateTime(text: string): [string, string] {
-  const time = text.match(/\b\d{1,2}:\d{2}\b/)?.[0] ?? "";
-  const date = text.replace(time, "").replace(/[,\s]+/g, " ").trim();
-  return [date, time];
+/** Các buổi còn lại của một lịch lặp lại: một dòng chung + mỗi buổi một viên ngày. Giờ chung = giờ xuất hiện nhiều nhất. */
+function SeriesRow({ items, timeZone, hrefOf }: { items: Appointment[]; timeZone: string; hrefOf: (a: Appointment) => string }) {
+  const times = items.map((a) => formatTime(a.startAt, timeZone));
+  const counts = new Map<string, number>();
+  for (const t of times) counts.set(t, (counts.get(t) ?? 0) + 1);
+  const commonTime = [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "";
+  const first = items[0];
+  return (
+    <li className="flex flex-col gap-2.5 rounded-xl bg-muted/40 px-3 py-3">
+      <div className="flex items-start gap-3">
+        <IconTile icon={Repeat} size="sm" className="mt-0.5" />
+        <div className="flex min-w-0 flex-1 flex-col">
+          <span className="font-medium text-pretty">{serviceNames(first.items) || "—"}</span>
+          <span className="tabular text-xs text-muted-foreground">
+            Lặp lại · {commonTime} · {first.staffName ?? "Chưa xếp người"} · {items.length} buổi
+          </span>
+        </div>
+      </div>
+      <ul className="flex flex-wrap gap-1.5 sm:pl-11" aria-label={`${items.length} buổi lặp lại`}>
+        {items.map((a, i) => (
+          <li key={a.id}>
+            <Link
+              href={hrefOf(a)}
+              className="tabular inline-flex min-h-8 items-center gap-1 rounded-full border border-border/70 bg-card px-2.5 text-xs font-medium transition-colors hover:border-foreground/25 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none pointer-coarse:min-h-11"
+            >
+              {formatDayShort(dateKeyOf(a.startAt, timeZone))}
+              {times[i] !== commonTime && <span className="font-normal text-warning">· {times[i]}</span>}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </li>
+  );
 }
 
 function Conversations({ detail, now }: { detail: ContactDetail; now: number }) {
@@ -523,6 +721,7 @@ function Conversations({ detail, now }: { detail: ContactDetail; now: number }) 
       <SideTitle id="conversations" icon={MessagesSquare}>
         Hội thoại
       </SideTitle>
+      {detail.conversations.length === 0 && <p className="text-sm text-pretty text-muted-foreground">Khách chưa nhắn tin qua kênh nào. Khách nhắn Zalo tới thì hội thoại hiện ở đây.</p>}
       <ul className="flex flex-col gap-1.5">
         {detail.conversations.map((c) => (
           <li key={c.id}>
@@ -536,7 +735,10 @@ function Conversations({ detail, now }: { detail: ContactDetail; now: number }) 
               >
                 {c.mode === "human" ? <UserRound className="size-3.5" /> : <Bot className="size-3.5" />}
               </span>
-              <span className="flex-1">{c.mode === "human" ? "Nhân viên đang xử lý" : "Bot đang trả lời"}</span>
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span>{c.mode === "human" ? "Nhân viên đang xử lý" : "Bot đang trả lời"}</span>
+                <span className="text-xs text-muted-foreground">{conversationChannelText(c)}</span>
+              </span>
               <span className="tabular text-xs text-muted-foreground">{elapsed(c.lastMessageAt ?? c.createdAt, now)}</span>
               <ChevronRight className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none" aria-hidden />
             </Link>
@@ -544,19 +746,6 @@ function Conversations({ detail, now }: { detail: ContactDetail; now: number }) 
         ))}
       </ul>
     </section>
-  );
-}
-
-/** Một con số nhanh trên thẻ đầu hồ sơ. */
-function Fact({ icon: Icon, label, value, muted }: { icon: LucideIcon; label: string; value: string; muted?: boolean }) {
-  return (
-    <div className="flex items-center gap-3 px-5 py-3.5">
-      <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-      <div className="flex min-w-0 flex-col">
-        <dt className="text-[11px] font-medium text-muted-foreground">{label}</dt>
-        <dd className={cn("tabular truncate text-sm font-semibold", muted && "font-normal text-muted-foreground")}>{value}</dd>
-      </div>
-    </div>
   );
 }
 
@@ -623,7 +812,7 @@ function TagEditor({ tags, onChange }: { tags: string[]; onChange: (tags: string
   );
 }
 
-function NoteForm({ contactId, onAdded }: { contactId: string; onAdded: () => void }) {
+function NoteForm({ contactId, onAdded, onCancel }: { contactId: string; onAdded: () => void; onCancel: () => void }) {
   const [kind, setKind] = useState<"note" | "service" | "appointment">("service");
   const [text, setText] = useState("");
   const [happenedOn, setHappenedOn] = useState(() => todayVn());
@@ -649,6 +838,8 @@ function NoteForm({ contactId, onAdded }: { contactId: string; onAdded: () => vo
   }
 
   const error = (field: string) => problem?.fieldErrors[field];
+  // "yyyy-MM-ddTHH:mm" giờ Việt Nam → ô ngày (lịch kiểu iOS, design.md: không dùng ô ngày-giờ của trình duyệt) + ô giờ.
+  const [followDate = "", followTime = ""] = followUpAt ? followUpAt.split("T") : [];
 
   return (
     <form onSubmit={onSubmit} noValidate className="flex flex-col gap-3 rounded-xl border border-dashed border-primary/25 bg-primary/[0.03] p-4">
@@ -674,7 +865,7 @@ function NoteForm({ contactId, onAdded }: { contactId: string; onAdded: () => vo
         </div>
         <div className="flex flex-col gap-2">
           <Label htmlFor="note-date">Ngày</Label>
-          <Input id="note-date" type="date" value={happenedOn} onChange={(e) => setHappenedOn(e.target.value)} className="h-11 sm:h-9" aria-invalid={Boolean(error("happenedOn"))} />
+          <DateInput id="note-date" value={happenedOn} onChange={(value) => setHappenedOn(value)} className="h-11 sm:h-9" aria-invalid={Boolean(error("happenedOn"))} />
         </div>
       </div>
       <div className="flex flex-col gap-2">
@@ -693,16 +884,30 @@ function NoteForm({ contactId, onAdded }: { contactId: string; onAdded: () => vo
       <div className="flex flex-col gap-2">
         <Label htmlFor="note-follow">Lúc chăm sóc lại (không bắt buộc)</Label>
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-          <Input
-            id="note-follow"
-            type="datetime-local"
-            value={followUpAt}
-            min={`${happenedOn}T00:00`}
-            onChange={(e) => setFollowUpAt(e.target.value)}
-            className="h-11 sm:h-9 sm:max-w-56"
-            aria-invalid={Boolean(error("followUpAt"))}
-            aria-describedby="note-follow-hint"
-          />
+          <div className="grid grid-cols-[minmax(0,1fr)_6.5rem] gap-2 sm:w-80 sm:shrink-0">
+            <DateInput
+              id="note-follow"
+              value={followDate}
+              min={happenedOn}
+              placeholder="Chọn ngày"
+              onChange={(d) => setFollowUpAt(d ? `${d}T${followTime || "09:00"}` : "")}
+              className="h-11 sm:h-9"
+              aria-invalid={Boolean(error("followUpAt"))}
+              aria-describedby="note-follow-hint"
+            />
+            <Select value={followTime} onValueChange={(time) => setFollowUpAt(`${followDate || todayVn()}T${time}`)}>
+              <SelectTrigger aria-label="Giờ chăm sóc lại" className="h-11 w-full sm:h-9">
+                <SelectValue placeholder="Giờ" />
+              </SelectTrigger>
+              <SelectContent className="max-h-72">
+                {followUpTimes(followTime).map((time) => (
+                  <SelectItem key={time} value={time}>
+                    {time}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
           <div role="group" aria-label="Chọn nhanh" className="flex flex-wrap gap-1.5">
             {followUpPresets(0).map((p, i) => (
               <Button key={p.label} type="button" size="sm" variant="outline" className="h-11 rounded-full sm:h-8" onClick={() => setFollowUpAt(followUpPresets(Date.now())[i].value)}>
@@ -729,10 +934,15 @@ function NoteForm({ contactId, onAdded }: { contactId: string; onAdded: () => vo
           {problemMessage(problem)}
         </p>
       )}
-      <Button type="submit" disabled={saving || !text.trim()} className="h-11 self-start sm:h-9">
-        {saving && <LoaderCircle className="animate-spin motion-reduce:animate-none" aria-hidden />}
-        {saving ? "Đang lưu..." : "Lưu ghi chú"}
-      </Button>
+      <div className="flex flex-wrap gap-2">
+        <Button type="submit" disabled={saving || !text.trim()} className="h-11 sm:h-9">
+          {saving && <LoaderCircle className="animate-spin motion-reduce:animate-none" aria-hidden />}
+          {saving ? "Đang lưu..." : "Lưu ghi chú"}
+        </Button>
+        <Button type="button" variant="ghost" disabled={saving} className="h-11 sm:h-9" onClick={onCancel}>
+          Hủy
+        </Button>
+      </div>
     </form>
   );
 }
