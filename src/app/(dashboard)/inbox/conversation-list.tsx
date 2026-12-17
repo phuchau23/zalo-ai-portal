@@ -10,6 +10,7 @@ import { EmptyState, ErrorState } from "@/components/common/states";
 import { Input } from "@/components/ui/input";
 import type { InboxItem } from "@/lib/api/client";
 import type { ApiProblem } from "@/lib/api/problem";
+import { channelLabel } from "@/lib/channels";
 import { spring } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { handoffReasonLabel } from "../chat-test/labels";
@@ -131,7 +132,7 @@ export function ConversationList({
               description={
                 filter === "attention"
                   ? "Bot đang tự trả lời. Khách cần người sẽ hiện ở đây kèm thông báo."
-                  : "Khi khách nhắn vào Zalo OA (hoặc bạn chat thử), hội thoại sẽ hiện ở đây."
+                  : "Khi khách nhắn vào Zalo OA, nick Zalo cá nhân (hoặc bạn chat thử), hội thoại sẽ hiện ở đây."
               }
             />
           )
@@ -200,6 +201,14 @@ function ConversationRow({ item, now, selected, onSelect }: { item: InboxItem; n
           <span className={cn("truncate text-sm", needsYou ? "font-bold" : "font-semibold")}>{item.contactName}</span>
           <span className="sr-only">{item.mode === "bot" ? ", bot đang trả lời" : ", nhân viên đang xử lý"}</span>
           {item.isTest && <span className="shrink-0 rounded-md bg-muted px-1.5 py-px text-[10px] font-semibold text-muted-foreground uppercase">Thử</span>}
+          {!item.isTest && item.channel === "zalopersonal" && (
+            <span
+              title={channelLabel(item.channel, item.connectionName)}
+              className="shrink-0 rounded-md bg-zalo-soft px-1.5 py-px text-[10px] font-semibold whitespace-nowrap text-zalo"
+            >
+              <span className="sr-only">, qua </span>Zalo cá nhân
+            </span>
+          )}
           <span className={cn("tabular ml-auto shrink-0 text-[11px]", needsYou ? "font-semibold text-warning" : "text-muted-foreground")}>
             {elapsed(item.lastMessageAt, now)}
           </span>
