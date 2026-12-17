@@ -6,6 +6,7 @@ import { BarList } from "@/components/charts/bar-list";
 import { ChartCard } from "@/components/charts/chart-card";
 import { DonutChart } from "@/components/charts/donut-chart";
 import { TrendChart } from "@/components/charts/trend-chart";
+import { glassControl } from "@/components/common/glass";
 import { StatCard } from "@/components/common/stat-card";
 import { ErrorState } from "@/components/common/states";
 import { buttonVariants } from "@/components/ui/button";
@@ -14,7 +15,7 @@ import { api } from "@/lib/api/client";
 import { deltaPercent, periodLabel, periodLongLabel, rangeLabel } from "@/lib/reports";
 import { useApiQuery } from "@/lib/use-api-data";
 import { cn } from "@/lib/utils";
-import { count, money, moneyShort, percentText, ratio } from "./report-format";
+import { count, money, percentText, ratio } from "./report-format";
 import type { ReportTabProps } from "./reports-page";
 
 const groupWord = { day: "ngày", week: "tuần", month: "tháng" } as const;
@@ -40,7 +41,7 @@ export function OverviewTab({ params, canMoney, hrefFor }: ReportTabProps) {
   const botShare = a ? ratio(a.conversationsHandledByBot, a.conversationsTotal) : null;
 
   return (
-    <div className={cn("flex flex-col gap-4 transition-opacity", (revenue.stale || customers.stale || ai.stale) && "opacity-70")}>
+    <div className={cn("flex flex-col gap-4", (revenue.stale || customers.stale || ai.stale) && "glass-stale")}>
       {problem && <ErrorState problem={problem} onRetry={() => [revenue, customers, ai].forEach((q) => q.reload())} />}
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -52,8 +53,8 @@ export function OverviewTab({ params, canMoney, hrefFor }: ReportTabProps) {
               tone="success"
               label="Doanh thu"
               value={r.total}
-              format={moneyShort}
-              title={money(r.total)}
+              format={money}
+             
               delta={deltaPercent(r.total, r.previousTotal)}
               spark={r.series.map((s) => s.revenue)}
               hint={r.refunds ? `Đã trừ hoàn tiền ${money(r.refunds)}` : undefined}
@@ -123,7 +124,7 @@ export function OverviewTab({ params, canMoney, hrefFor }: ReportTabProps) {
                 }))}
                 tone="brand"
                 valueLabel="Doanh thu"
-                formatAxis={moneyShort}
+                formatAxis={money}
                 formatValue={money}
                 summary={`Doanh thu ${rangeLabel(range)}: tổng ${money(r.total)}.`}
               />
@@ -148,10 +149,10 @@ export function OverviewTab({ params, canMoney, hrefFor }: ReportTabProps) {
             empty={!!r && r.byItem.length === 0}
             emptyHint="Có hóa đơn là danh sách sẽ hiện ở đây."
           >
-            {r && <BarList label="Bán chạy nhất" items={r.byItem.map((i) => ({ key: i.id ?? i.name, label: i.name, value: i.amount, note: `${count(i.count)} lượt` }))} format={moneyShort} limit={5} />}
+            {r && <BarList label="Bán chạy nhất" items={r.byItem.map((i) => ({ key: i.id ?? i.name, label: i.name, value: i.amount, note: `${count(i.count)} lượt` }))} format={money} limit={5} />}
           </ChartCard>
           <ChartCard icon={CreditCard} title="Cách khách thanh toán" description="Tỷ lệ số tiền theo từng cách trả" loading={revenue.loading} skeleton="ring" empty={!!r && r.byPaymentMethod.length === 0}>
-            {r && <DonutChart label="Cách khách thanh toán" totalLabel="Tổng thu" slices={r.byPaymentMethod.map((p) => ({ key: p.name, label: p.name, value: p.amount }))} format={moneyShort} />}
+            {r && <DonutChart label="Cách khách thanh toán" totalLabel="Tổng thu" slices={r.byPaymentMethod.map((p) => ({ key: p.name, label: p.name, value: p.amount }))} format={money} />}
           </ChartCard>
         </div>
       )}
@@ -161,7 +162,7 @@ export function OverviewTab({ params, canMoney, hrefFor }: ReportTabProps) {
 
 function StatSkeleton() {
   return (
-    <div role="status" aria-label="Đang tải" className="flex flex-col gap-3 rounded-2xl border bg-card p-5 shadow-card">
+    <div role="status" aria-label="Đang tải" className="glass-card flex min-h-36 flex-col gap-3 p-5">
       <div className="skeleton h-4 w-24" />
       <div className="skeleton h-7 w-32" />
       <div className="skeleton h-3 w-40" />
@@ -196,14 +197,14 @@ function TodayCard({
             </div>
           </div>
           <dl className="grid grid-cols-2 gap-2">
-            {canMoney && <Mini label="Đã thu" value={moneyShort(today.revenue)} />}
+            {canMoney && <Mini label="Đã thu" value={money(today.revenue)} />}
             <Mini label="Sắp tới" value={count(today.upcoming)} />
             <Mini label="Khách mới" value={count(today.newCustomers)} />
             <Mini label="Bot chốt lịch" value={count(today.botBooked)} ai />
             {today.noShows > 0 && <Mini label="Không đến" value={count(today.noShows)} warn />}
             {canMoney && today.openInvoices > 0 && <Mini label="Còn nợ (mọi ngày)" value={count(today.openInvoices)} warn />}
           </dl>
-          <Link href="/appointments" className={cn(buttonVariants({ variant: "outline", size: "sm" }), "h-10 w-full rounded-xl sm:h-9")}>
+          <Link href="/appointments" className={cn(buttonVariants({ variant: "outline", size: "sm" }), glassControl, "h-10 w-full rounded-full sm:h-9")}>
             <CalendarCheck2 aria-hidden />
             Mở lịch hẹn hôm nay
           </Link>
@@ -215,7 +216,7 @@ function TodayCard({
 
 function Mini({ label, value, ai, warn }: { label: string; value: string; ai?: boolean; warn?: boolean }) {
   return (
-    <div className={cn("flex flex-col gap-0.5 rounded-xl border border-border/70 bg-muted/30 px-3 py-2.5", ai && "border-ai/15 bg-ai-soft/60", warn && "border-warning/25 bg-warning/8")}>
+    <div className={cn("flex flex-col gap-0.5 rounded-2xl border border-white/70 bg-card-base/50 px-3 py-2.5", ai && "border-ai/15 bg-ai-soft/60", warn && "border-warning/25 bg-warning/8")}>
       <dt className="text-xs text-muted-foreground">{label}</dt>
       <dd className={cn("text-base font-semibold tabular-nums", ai && "text-ai", warn && "text-warning")}>{value}</dd>
     </div>

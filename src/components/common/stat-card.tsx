@@ -2,9 +2,13 @@ import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { Minus, TrendingDown, TrendingUp } from "lucide-react";
 import { Sparkline } from "@/components/charts/sparkline";
+import { fitFontSize } from "@/lib/fit-text";
 import { cn } from "@/lib/utils";
 import { AnimatedNumber } from "./animated-number";
+import { useGlass } from "./glass";
 import { IconTile, type Tone } from "./icon-tile";
+
+const plainNumber = (n: number) => n.toLocaleString("vi-VN");
 
 /**
  * Viên "+12,5%" so với kỳ trước. Có mũi tên + chữ, không chỉ dựa vào màu (quy tắc color-not-only).
@@ -50,13 +54,20 @@ const tintClass = {
   butter: "bg-tint-butter",
 } as const;
 
+/** Trong vùng kính: cùng màu nhưng là kính pha màu (`glass-tint`); ô chính chanh đặc hơn để vẫn là chữ ký. */
+const glassTintClass = {
+  sky: "[--glass-tint:var(--tint-sky)]",
+  peach: "[--glass-tint:var(--tint-peach)]",
+  sage: "[--glass-tint:var(--tint-sage)]",
+  butter: "[--glass-tint:var(--tint-butter)]",
+} as const;
+
 export function StatCard({
   icon,
   tone = "primary",
   label,
   value,
-  format,
-  title,
+  format = plainNumber,
   delta,
   upIsGood,
   spark,
@@ -70,8 +81,6 @@ export function StatCard({
   label: string;
   value: number;
   format?: (n: number) => string;
-  /** Số đầy đủ khi rê chuột (thẻ hiện số gọn "12,5 tr"). */
-  title?: string;
   delta?: number | null;
   upIsGood?: boolean;
   spark?: number[];
@@ -83,24 +92,32 @@ export function StatCard({
 }) {
   const filled = emphasis || tint;
   const Icon = icon;
+  const glass = useGlass();
   return (
     <div
       className={cn(
-        "relative flex min-h-36 min-w-0 flex-col justify-between gap-3 overflow-hidden rounded-2xl p-4 sm:p-5",
-        emphasis ? "bg-lime text-lime-foreground" : tint ? tintClass[tint] : "border bg-card shadow-card",
+        "@container relative flex min-h-36 min-w-0 flex-col justify-between gap-3 overflow-hidden p-4 sm:p-5",
+        glass
+          ? emphasis
+            ? "glass-tint text-lime-foreground [--glass-tint:var(--lime)] [--glass-tint-mix:90%]"
+            : tint
+              ? cn("glass-tint", glassTintClass[tint])
+              : "glass-card"
+          : cn("rounded-2xl", emphasis ? "bg-lime text-lime-foreground" : tint ? tintClass[tint] : "border bg-card shadow-card"),
         className,
       )}
     >
       <div className="flex items-center justify-between gap-2">
         <span className={cn("flex min-w-0 items-center gap-2 text-[13px] font-medium", filled ? "opacity-80" : "text-muted-foreground")}>
-          {filled ? <Icon className="size-4 shrink-0" aria-hidden /> : <IconTile icon={icon} tone={tone} size="sm" className="size-7 rounded-lg [&_svg]:size-3.5" />}
+          {filled ? <Icon className="size-4 shrink-0" aria-hidden /> : <IconTile icon={icon} tone={tone} size="sm" />}
           <span className="truncate">{label}</span>
         </span>
         {spark && spark.length > 1 && spark.some((v) => v > 0) && (
           <Sparkline values={spark} tone={filled ? "ink" : tone === "ai" ? "ai" : tone === "success" ? "success" : tone === "warning" ? "warning" : "primary"} width={72} height={26} />
         )}
       </div>
-      <div className={cn("num-display whitespace-nowrap", emphasis ? "text-[44px]" : "text-[36px]")} title={title}>
+      {/* Tiền luôn ghi đủ số; chuỗi dài thì chữ tự nhỏ lại cho vừa thẻ thay vì viết gọn "12,5 tr". */}
+      <div className="num-display whitespace-nowrap" style={{ fontSize: fitFontSize(format(value), emphasis ? 44 : 36) }}>
         <AnimatedNumber value={value} format={format} />
       </div>
       {(delta !== undefined || hint) && (

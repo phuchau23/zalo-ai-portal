@@ -3,12 +3,12 @@
 import { useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowRight, Bot, CircleAlert, CornerDownLeft, Loader2, RotateCcw } from "lucide-react";
+import { aiRim, useEntrance } from "@/components/common/glass";
 import { IconTile } from "@/components/common/icon-tile";
 import { Button } from "@/components/ui/button";
 import { call } from "@/lib/api/call";
 import { api, type Schemas } from "@/lib/api/client";
 import { problemMessage, type ApiProblem } from "@/lib/api/problem";
-import { fadeUp } from "@/lib/motion";
 import { isDay, rangeLabel, type DateRange } from "@/lib/reports";
 import { cn } from "@/lib/utils";
 import { reportTabs, tabForAnswer, type ReportTab } from "./report-params";
@@ -26,6 +26,7 @@ const suggestions = [
  * AI chỉ diễn giải (không bịa số). Trả lời hiện ngay dưới ô hỏi kèm nút mở đúng báo cáo với đúng khoảng ngày.
  */
 export function AskBar({ onOpen }: { onOpen: (target: ReportTab | "staff", range: DateRange | null) => void }) {
+  const entrance = useEntrance();
   const [question, setQuestion] = useState("");
   const [busy, setBusy] = useState(false);
   const [answer, setAnswer] = useState<Schemas["AskReportResponse"] | null>(null);
@@ -57,7 +58,7 @@ export function AskBar({ onOpen }: { onOpen: (target: ReportTab | "staff", range
   const targetLabel = target === "staff" ? "Hiệu suất nhân viên" : target ? reportTabs.find((t) => t.value === target)?.label : null;
 
   return (
-    <section aria-labelledby="ask-title" className="relative isolate overflow-hidden rounded-2xl border border-ai/20 bg-card shadow-card">
+    <section aria-labelledby="ask-title" className={cn("glass-card isolate overflow-hidden", aiRim)}>
 
       <form
         className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:gap-4 sm:p-5"
@@ -75,7 +76,7 @@ export function AskBar({ onOpen }: { onOpen: (target: ReportTab | "staff", range
             <p className="text-xs text-muted-foreground">Gõ câu hỏi như nói chuyện.</p>
           </div>
         </div>
-        <div className="flex min-w-0 flex-1 items-center gap-2 rounded-xl border bg-background px-3 transition-shadow focus-within:border-ai/50 focus-within:ring-3 focus-within:ring-ai/20">
+        <div className="flex min-w-0 flex-1 items-center gap-2 rounded-full border border-white/80 bg-card-base/75 px-4 shadow-[inset_0_1px_2px_0_oklch(0.2_0.016_262/0.06)] transition-shadow focus-within:border-ai/50 focus-within:ring-3 focus-within:ring-ai/20">
           <label htmlFor="ask-input" className="sr-only">
             Hỏi số liệu bằng tiếng Việt
           </label>
@@ -98,7 +99,7 @@ export function AskBar({ onOpen }: { onOpen: (target: ReportTab | "staff", range
         <Button
           type="submit"
           disabled={busy || !question.trim()}
-          className="h-12 rounded-lg px-5"
+          className="h-12 rounded-full px-5"
         >
           {busy ? <Loader2 className="animate-spin" aria-hidden /> : <Bot aria-hidden />}
           {busy ? "Đang tính…" : "Hỏi"}
@@ -108,13 +109,13 @@ export function AskBar({ onOpen }: { onOpen: (target: ReportTab | "staff", range
       <div aria-live="polite" className="border-t border-ai/10 empty:hidden">
         <AnimatePresence mode="wait" initial={false}>
           {busy ? (
-            <motion.div key="busy" variants={fadeUp} initial="hidden" animate="show" exit={{ opacity: 0 }} className="flex flex-col gap-2 px-5 py-4" role="status">
+            <motion.div key="busy" variants={entrance} initial="hidden" animate="show" exit={{ opacity: 0 }} className="flex flex-col gap-2 px-5 py-4" role="status">
               <p className="text-xs font-medium text-ai">Đang chọn báo cáo và tính số liệu…</p>
               <div className="skeleton h-3.5 w-11/12" />
               <div className="skeleton h-3.5 w-3/5" />
             </motion.div>
           ) : answer ? (
-            <motion.div key="answer" variants={fadeUp} initial="hidden" animate="show" exit={{ opacity: 0 }} className="flex flex-col gap-3 px-5 py-4">
+            <motion.div key="answer" variants={entrance} initial="hidden" animate="show" exit={{ opacity: 0 }} className="flex flex-col gap-3 px-5 py-4">
               <p className="text-xs font-medium text-muted-foreground">
                 Bạn hỏi: <span className="text-foreground">“{question}”</span>
               </p>
@@ -135,7 +136,7 @@ export function AskBar({ onOpen }: { onOpen: (target: ReportTab | "staff", range
               <p className="text-[11px] text-muted-foreground">Số liệu do hệ thống tính; AI chỉ chọn báo cáo và diễn giải.</p>
             </motion.div>
           ) : problem ? (
-            <motion.div key="problem" variants={fadeUp} initial="hidden" animate="show" className="flex items-start gap-2 px-5 py-4 text-sm text-destructive" role="alert">
+            <motion.div key="problem" variants={entrance} initial="hidden" animate="show" className="flex items-start gap-2 px-5 py-4 text-sm text-destructive" role="alert">
               <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
               <span>
                 Chưa trả lời được: {problemMessage(problem)} Bạn có thể xem trực tiếp các tab bên dưới.
@@ -149,7 +150,7 @@ export function AskBar({ onOpen }: { onOpen: (target: ReportTab | "staff", range
                   type="button"
                   onClick={() => void ask(s)}
                   className={cn(
-                    "inline-flex min-h-9 shrink-0 cursor-pointer items-center rounded-full border bg-background px-3 text-[13px] text-foreground/80 transition-colors",
+                    "glass-pill inline-flex min-h-9 shrink-0 cursor-pointer items-center rounded-full border border-transparent px-3 text-[13px] text-foreground/80 transition-colors",
                     "hover:border-ai/40 hover:bg-ai-soft hover:text-ai focus-visible:ring-3 focus-visible:ring-ai/30 focus-visible:outline-none",
                   )}
                 >

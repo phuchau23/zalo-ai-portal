@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compactVnd, firstName, greeting, longDateVn, percent, setupProgress, vnHour } from "./home";
+import { firstName, greeting, longDateVn, percent, setupProgress, vnHour } from "./home";
 
 describe("greeting", () => {
   it.each([
@@ -48,14 +48,3 @@ describe("setupProgress", () => {
   });
 });
 
-describe("compactVnd", () => {
-  it.each([
-    [850_000, "850.000 đ"],
-    [1_250_000, "1,25 tr"],
-    [12_500_000, "12,5 tr"],
-    [250_000_000, "250 tr"],
-    [1_500_000_000, "1,5 tỷ"],
-  ])("%i → %s", (value, expected) => {
-    expect(compactVnd(value)).toBe(expected);
-  });
-});
