@@ -39,7 +39,12 @@ const careModes = [
   { value: "suggest", label: "Chỉ gợi ý", description: "AI soạn sẵn tin, nhân viên đọc, sửa rồi tự gửi ở trang Cần chăm sóc.", icon: PencilLine },
 ];
 
-const variablesHint = "Biến dùng được: {xung_ho}, {ten_doanh_nghiep}, {ten_nhan_vien}, {thoi_gian_phan_hoi}, {gio_mo_cua_tiep_theo}.";
+/** Các mốc báo cáo đợt dán; giá trị đang lưu (vd đặt qua API) luôn có trong danh sách. */
+function reportHourOptions(current: number): number[] {
+  return [...new Set([6, 12, 24, 48, 72, current])].sort((a, b) => a - b);
+}
+
+const variablesHint ="Biến dùng được: {xung_ho}, {ten_doanh_nghiep}, {ten_nhan_vien}, {thoi_gian_phan_hoi}, {gio_mo_cua_tiep_theo}.";
 
 export type HandoffSection = "hours" | "messages" | "notify" | "care";
 
@@ -155,16 +160,16 @@ export function HandoffForm({ sections = ["hours", "messages", "notify", "care"]
             })}
           </div>
         </fieldset>
-        <Field id="responseTime" label="Thời gian phản hồi dự kiến" hint='Chèn vào câu chuyển nhân viên, ví dụ "15 phút".' error={error("responseTime")}>
-          <Input id="responseTime" value={values.responseTime} maxLength={50} disabled={!canEdit} onChange={(e) => update({ responseTime: e.target.value })} />
-        </Field>
       </Group>
       )}
 
       {sections.includes("messages") && (
-      <Group title="Câu chuyển tiếp" description="Hệ thống tự gửi để khách biết đang nói chuyện với bot hay người, và phải chờ bao lâu.">
-        <MessageField id="handoffMessage" label="Khi bot chuyển nhân viên (trong giờ)" value={values.handoffMessage} disabled={!canEdit} error={error("handoffMessage")} onChange={(v) => update({ handoffMessage: v })} />
-        <MessageField id="afterHoursMessage" label="Khi bot chuyển nhân viên (ngoài giờ)" value={values.afterHoursMessage} disabled={!canEdit} error={error("afterHoursMessage")} onChange={(v) => update({ afterHoursMessage: v })} />
+      <Group title="Câu khi nhân viên vào chat" description="Khi bot chuyển người, khách KHÔNG nhận câu báo chuyển — nhân viên được báo ở Hộp thư và Telegram. Các câu dưới đây chỉ gửi khi nhân viên tiếp quản hoặc trả lại cho bot (nếu bật).">
+        {/* Bỏ "câu chuyển nhân viên" (chủ dự án chốt 2026-11-28): chuyển người là việc nội bộ, khách không nhận câu báo chuyển —
+            bot không trả lời được thì hệ thống gửi câu chờ tự nhiên cố định. BE vẫn nhận 2 trường cũ để không phá API. */}
+        <p className="text-xs text-pretty text-muted-foreground">
+          Bot không trả lời được (thiếu dữ liệu, lỗi AI) thì khách nhận câu chờ: “Dạ chị chờ em chút xíu nha, em kiểm tra lại rồi nhắn chị ạ.” (ngoài giờ: hẹn nhắn lại vào giờ mở cửa).
+        </p>
         <Toggle id="takeoverMessageEnabled" label="Gửi câu giới thiệu khi nhân viên tiếp quản" checked={values.takeoverMessageEnabled} disabled={!canEdit} onChange={(v) => update({ takeoverMessageEnabled: v })} />
         {values.takeoverMessageEnabled && (
           <MessageField id="takeoverMessage" label="Câu giới thiệu" value={values.takeoverMessage} disabled={!canEdit} error={error("takeoverMessage")} onChange={(v) => update({ takeoverMessage: v })} />
@@ -188,6 +193,25 @@ export function HandoffForm({ sections = ["hours", "messages", "notify", "care"]
               {[5, 10, 15, 30, 60].map((m) => (
                 <SelectItem key={m} value={String(m)}>
                   {m} phút
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </Field>
+        <Field
+          id="outreachReportHours"
+          label="Báo cáo đợt dán số (Zalo cá nhân) sau"
+          hint="Dán số xong chừng này giờ, nhóm Telegram nhận báo cáo của đợt: bao nhiêu số liên lạc được, bao nhiêu khách trả lời, bao nhiêu cần gọi điện."
+          error={error("outreachReportHours")}
+        >
+          <Select value={String(values.outreachReportHours ?? 24)} onValueChange={(v) => update({ outreachReportHours: Number(v) })} disabled={!canEdit}>
+            <SelectTrigger id="outreachReportHours" className="w-full sm:w-48">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {reportHourOptions(values.outreachReportHours ?? 24).map((h) => (
+                <SelectItem key={h} value={String(h)}>
+                  {h} giờ
                 </SelectItem>
               ))}
             </SelectContent>

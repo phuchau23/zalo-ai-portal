@@ -1,8 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { Crown, KeyRound, LoaderCircle, Mail, MapPin, ShieldCheck, Trash2, UserPlus, Users } from "lucide-react";
-import { Field } from "@/components/common/field";
+import { ChartColumn, Crown, KeyRound, LoaderCircle, Mail, MapPin, Settings2, ShieldCheck, Trash2, UserPlus, Users, Wallet } from "lucide-react";
 import { IconTile } from "@/components/common/icon-tile";
 import { SectionHeader } from "@/components/common/page-header";
 import { CopyButton } from "@/components/common/copy-button";
@@ -25,11 +24,12 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { AccessGate } from "@/components/session/access-gate";
 import { useSession } from "@/components/session/session-provider";
 import { call } from "@/lib/api/call";
 import { api, type Branch, type Schemas } from "@/lib/api/client";
 import { type ApiProblem } from "@/lib/api/problem";
-import { branchName, permissionLabels, permissionSummary } from "@/lib/crm";
+import { branchName, groupPermissions, permissionLabels, permissionSummary, sensitivePermissions } from "@/lib/crm";
 import { useApiData } from "@/lib/use-api-data";
 import { cn } from "@/lib/utils";
 import { ActionError, AddPanel, MotionItem, MotionList } from "./settings-ui";
@@ -48,10 +48,14 @@ const roleLabel = (role: string) => (role === "owner" ? "Chủ doanh nghiệp" :
 /** Mật khẩu tạm vừa cấp: hiện một lần để chủ DN gửi cho nhân viên qua kênh riêng. */
 type Issued = { email: string; password: string; title: string };
 
-/** Cài đặt → Nhân viên — chỉ chủ doanh nghiệp thấy (BE cũng chỉ cho chủ gọi). */
+/** Cài đặt → Tài khoản & phân quyền — chỉ chủ doanh nghiệp (BE cũng chỉ cho chủ gọi); nhân viên gõ thẳng đường dẫn → trang 403. */
 export function TeamSection() {
   const { me } = useSession();
-  return me.currentTenant?.role === "owner" ? <TeamManager /> : null;
+  return (
+    <AccessGate allowed={me.currentTenant?.role === "owner"}>
+      <TeamManager />
+    </AccessGate>
+  );
 }
 
 /** BE chặn: luôn còn ít nhất một chủ, không tự xóa mình, chỉ cấp lại mật khẩu cho tài khoản riêng của DN. */
@@ -285,59 +289,123 @@ function PermissionsDialog({
     onSaved();
   }
 
+  const groups = groupPermissions(allPermissions);
+  const allSelected = allPermissions.length > 0 && allPermissions.every((c) => selected.includes(c));
+  const branchFieldId = `perm-branch-${member.userId}`;
+
   return (
     <Dialog open onOpenChange={(open) => !open && !saving && onClose()}>
-      <DialogContent className="max-h-[calc(100svh-2rem)] overflow-y-auto sm:max-w-lg">
-        <DialogHeader>
-          <div className="flex items-center gap-3">
-            <PersonAvatar name={member.name} size="md" />
-            <DialogTitle>Quyền của {member.name}</DialogTitle>
+      {/*
+        Máy tính: hộp rộng, quyền chia 3 cột theo nhóm → thấy hết 12 quyền không phải cuộn (chủ dự án yêu cầu 2026-11-27).
+        Điện thoại: sheet trượt từ dưới lên (như menu “Thêm”), phần quyền cuộn, nút Lưu luôn nằm dưới đáy.
+      */}
+      <DialogContent
+        className={cn(
+          "flex flex-col gap-0 overflow-hidden p-0 sm:max-h-[calc(100svh-2rem)] sm:max-w-4xl",
+          "max-sm:top-auto max-sm:bottom-0 max-sm:left-0 max-sm:max-h-[90dvh] max-sm:w-full max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-t-2xl max-sm:rounded-b-none",
+          "max-sm:data-open:slide-in-from-bottom-8 max-sm:data-open:zoom-in-100 max-sm:data-closed:slide-out-to-bottom-8 max-sm:data-closed:zoom-out-100",
+        )}
+      >
+        <div className="mx-auto mt-2.5 h-1 w-10 shrink-0 rounded-full bg-border sm:hidden" aria-hidden />
+
+        <div className="flex shrink-0 flex-col gap-4 border-b px-5 pt-4 pb-4 sm:flex-row sm:items-end sm:justify-between sm:gap-6 sm:pt-5 sm:pr-12">
+          <DialogHeader className="min-w-0 gap-1.5">
+            <div className="flex items-center gap-3">
+              <PersonAvatar name={member.name} size="md" />
+              <DialogTitle className="text-lg font-semibold">Quyền của {member.name}</DialogTitle>
+            </div>
+            <DialogDescription className="text-pretty">
+              Nhân viên luôn được trả lời khách ở Hộp thư và xem Cần chăm sóc. Tích thêm quyền nếu cần.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="flex w-full shrink-0 flex-col gap-1.5 sm:w-64">
+            <Label htmlFor={branchFieldId} className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+              <MapPin className="size-3.5" aria-hidden />
+              Chi nhánh làm việc
+            </Label>
+            <Select value={branchId} onValueChange={setBranchId}>
+              <SelectTrigger id={branchFieldId} aria-describedby={`${branchFieldId}-hint`} className="h-11 w-full sm:h-9">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={ALL_BRANCHES}>Mọi chi nhánh</SelectItem>
+                {branches.map((b) => (
+                  <SelectItem key={b.id} value={b.id}>
+                    {b.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <p id={`${branchFieldId}-hint`} className="text-xs text-muted-foreground">
+              Lịch, khách, hóa đơn mặc định lọc theo chi nhánh này.
+            </p>
           </div>
-          <DialogDescription>
-            Nhân viên luôn được trả lời khách ở Hộp thư và xem Cần chăm sóc. Tích thêm các quyền bên dưới nếu cần.
-          </DialogDescription>
-        </DialogHeader>
+        </div>
 
-        <Field id={`perm-branch-${member.userId}`} label="Chi nhánh làm việc" hint="Lịch, khách và hóa đơn mặc định lọc theo chi nhánh này.">
-          <Select value={branchId} onValueChange={setBranchId}>
-            <SelectTrigger id={`perm-branch-${member.userId}`} className="h-11 w-full sm:h-9">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={ALL_BRANCHES}>Mọi chi nhánh</SelectItem>
-              {branches.map((b) => (
-                <SelectItem key={b.id} value={b.id}>
-                  {b.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </Field>
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <p className="text-sm font-medium">
+              Quyền thêm{" "}
+              <span className="font-normal text-muted-foreground">
+                · đã chọn <span className="tabular-nums">{selected.length}</span>/<span className="tabular-nums">{allPermissions.length}</span>
+              </span>
+            </p>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="h-9 sm:h-8"
+              onClick={() => setSelected(allSelected ? [] : [...allPermissions])}
+            >
+              {allSelected ? "Bỏ chọn hết" : "Chọn tất cả"}
+            </Button>
+          </div>
 
-        <fieldset className="flex flex-col gap-1.5">
-          <legend className="mb-2 text-sm font-medium">Quyền thêm</legend>
-          {allPermissions.map((code) => {
-            const id = `perm-${member.userId}-${code}`;
-            const meta = permissionLabels[code];
-            return (
-              <Label
-                key={code}
-                htmlFor={id}
-                className="flex min-h-11 cursor-pointer items-start gap-3 rounded-xl border border-transparent px-3 py-2.5 transition-colors hover:bg-muted has-data-checked:border-primary/30 has-data-checked:bg-primary/5"
-              >
-                <Checkbox id={id} className="mt-0.5" checked={selected.includes(code)} onCheckedChange={(v) => toggle(code, v === true)} />
-                <span className="flex flex-col gap-0.5 font-normal">
-                  <span className="text-sm">{meta?.label ?? code}</span>
-                  {meta?.hint && <span className="text-xs text-muted-foreground">{meta.hint}</span>}
-                </span>
-              </Label>
-            );
-          })}
-        </fieldset>
+          <div className="grid gap-x-4 gap-y-5 sm:grid-cols-3">
+            {groups.map((group) => {
+              const Icon = groupIcons[group.id] ?? ShieldCheck;
+              const picked = group.codes.filter((c) => selected.includes(c)).length;
+              return (
+                <fieldset key={group.id} className="flex min-w-0 flex-col gap-2">
+                  <legend className="mb-2 flex w-full items-center gap-1.5 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
+                    <Icon className="size-3.5" aria-hidden />
+                    {group.label}
+                    <span className="ml-auto font-medium tracking-normal tabular-nums normal-case">
+                      {picked}/{group.codes.length}
+                    </span>
+                  </legend>
+                  {group.codes.map((code) => {
+                    const id = `perm-${member.userId}-${code}`;
+                    const meta = permissionLabels[code];
+                    return (
+                      <Label
+                        key={code}
+                        htmlFor={id}
+                        className="flex min-h-11 cursor-pointer items-start gap-2.5 rounded-xl border border-border/70 bg-card px-3 py-2.5 transition-colors hover:bg-muted/60 has-data-checked:border-primary/40 has-data-checked:bg-primary/5"
+                      >
+                        <Checkbox id={id} className="mt-0.5" checked={selected.includes(code)} onCheckedChange={(v) => toggle(code, v === true)} />
+                        <span className="flex min-w-0 flex-col gap-0.5 font-normal">
+                          <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-sm leading-snug">
+                            {meta?.label ?? code}
+                            {sensitivePermissions.has(code) && (
+                              <span className="rounded-full bg-warning/15 px-1.5 py-px text-[10px] font-semibold text-warning">Nhạy cảm</span>
+                            )}
+                          </span>
+                          {meta?.hint && <span className="text-xs leading-snug text-pretty text-muted-foreground">{meta.hint}</span>}
+                        </span>
+                      </Label>
+                    );
+                  })}
+                </fieldset>
+              );
+            })}
+          </div>
 
-        <ActionError problem={problem} />
+          <ActionError problem={problem} />
+        </div>
 
-        <DialogFooter>
+        <DialogFooter className="m-0 shrink-0 rounded-b-xl px-5 py-3 max-sm:grid max-sm:grid-cols-2 max-sm:rounded-none max-sm:pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
           <Button variant="outline" className="h-11 sm:h-9" disabled={saving} onClick={onClose}>
             Hủy
           </Button>
@@ -350,6 +418,9 @@ function PermissionsDialog({
     </Dialog>
   );
 }
+
+/** Biểu tượng từng nhóm quyền trong hộp phân quyền. */
+const groupIcons: Record<string, typeof ShieldCheck> = { view: ChartColumn, manage: Settings2, money: Wallet };
 
 function AddMemberForm({ onAdded }: { onAdded: (email: string, temporaryPassword: string | null) => void }) {
   const [email, setEmail] = useState("");
