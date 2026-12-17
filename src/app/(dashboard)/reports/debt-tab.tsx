@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { ArrowDown, ArrowUp, ArrowUpDown, CircleCheck, HandCoins, Info, PackageOpen, WalletCards } from "lucide-react";
 import { ChartCard } from "@/components/charts/chart-card";
 import { PersonAvatar } from "@/components/common/person-avatar";
@@ -15,7 +16,7 @@ import { sortBy } from "@/lib/reports";
 import { useApiQuery } from "@/lib/use-api-data";
 import { cn } from "@/lib/utils";
 import { InvoiceDetailDialog } from "../sales/invoice-detail";
-import { count, money, moneyShort } from "./report-format";
+import { count, money } from "./report-format";
 import type { ReportTabProps } from "./reports-page";
 
 type SortKey = "due" | "issuedAt" | "number" | "contactName";
@@ -52,18 +53,24 @@ export function DebtTab({ params, now }: ReportTabProps) {
   }
 
   return (
-    <div className={cn("flex flex-col gap-4 transition-opacity", report.stale && "opacity-70")}>
+    <div className={cn("flex flex-col gap-4", report.stale && "glass-stale")}>
       {report.problem && <ErrorState problem={report.problem} onRetry={report.reload} />}
 
       <div className="grid gap-3 sm:grid-cols-3">
-        <StatCard emphasis icon={HandCoins} tone="warning" label="Khách còn nợ" value={o?.invoiceDue ?? 0} format={moneyShort} title={o ? money(o.invoiceDue) : undefined} hint={o ? `${count(o.invoices.length)} hóa đơn chưa thu đủ` : undefined} />
-        <StatCard tint="peach" icon={PackageOpen} tone="ai" label="Buổi gói chưa dùng" value={o?.unusedSessions ?? 0} format={(n) => `${count(n)} buổi`} hint={o ? `Trị giá ${money(o.unusedPackageValue)} — khách đã trả, chưa làm` : undefined} />
-        <StatCard tint="sky" icon={WalletCards} label="Số dư thẻ trả trước" value={o?.walletBalances ?? 0} format={moneyShort} title={o ? money(o.walletBalances) : undefined} hint="Tiền khách nạp, chưa tiêu" />
+        <StatCard emphasis icon={HandCoins} tone="warning" label="Khách còn nợ" value={o?.invoiceDue ?? 0} format={money} hint={o ? `${count(o.invoices.length)} hóa đơn chưa thu đủ` : undefined} />
+        <StatCard tint="peach" icon={PackageOpen} tone="ai" label="Buổi gói chưa dùng" value={o?.unusedSessions ?? 0} format={(n) => `${count(n)} buổi`} hint={o ? `Trị giá ${money(o.unusedPackageValue)} — tiệm còn phải làm cho khách` : undefined} />
+        <StatCard tint="sky" icon={WalletCards} label="Số dư thẻ trả trước" value={o?.walletBalances ?? 0} format={money} hint="Tiền khách nạp, chưa tiêu" />
       </div>
 
       <p className="flex items-start gap-2 text-sm text-pretty text-muted-foreground">
         <Info className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
-        Buổi gói chưa dùng và số dư thẻ là tiền đã thu nhưng doanh nghiệp còn “nợ” dịch vụ cho khách. Số tính tại thời điểm mở trang.
+        <span>
+          Buổi gói chưa dùng và số dư thẻ là dịch vụ doanh nghiệp còn “nợ” khách (trị giá gói tính theo giá bán, gồm cả gói khách đang trả góp — phần khách
+          chưa trả nằm ở Khách còn nợ). Số tính tại thời điểm mở trang.{" "}
+          <Link href="/packages" className="font-medium text-foreground underline underline-offset-4 hover:no-underline">
+            Xem từng khách có gói
+          </Link>
+        </span>
       </p>
 
       <ChartCard

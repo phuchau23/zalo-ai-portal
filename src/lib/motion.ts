@@ -16,7 +16,16 @@ export const fadeUp: Variants = {
   show: { opacity: 1, y: 0, transition: { duration: 0.32, ease: easeOut } },
 };
 
-/** Danh sách hiện lần lượt từng mục (mỗi mục cách nhau 40ms). Dùng cùng `fadeUp` cho mục con. */
+/**
+ * Như `fadeUp` nhưng KHÔNG làm mờ — dùng cho khối chứa tấm kính (trang bằng kính). Khối cha đang mờ (opacity < 1) khiến trình duyệt
+ * tạm tắt hiệu ứng làm mờ phía sau của kính bên trong (backdrop root), hết hiệu ứng kính mới "bật" lại → nhìn như nhảy.
+ */
+export const riseIn: Variants = {
+  hidden: { y: 8 },
+  show: { y: 0, transition: { duration: 0.32, ease: easeOut } },
+};
+
+/** Danh sách hiện lần lượt từng mục (mỗi mục cách nhau 40ms). Dùng cùng `fadeUp` (hoặc `riseIn` trên trang kính) cho mục con. */
 export const stagger: Variants = {
   hidden: {},
   show: { transition: { staggerChildren: 0.04, delayChildren: 0.02 } },

@@ -5,6 +5,10 @@ import {
   ArrowDown,
   ArrowUp,
   ArrowUpDown,
+  BookAlert,
+  BookDashed,
+  BookOpen,
+  BookOpenCheck,
   ChevronRight,
   Database,
   FileUp,
@@ -28,6 +32,13 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { call } from "@/lib/api/call";
 import { api, type KnowledgeItem } from "@/lib/api/client";
 import { formatDateTime, formatFieldValue } from "@/lib/format";
+import {
+  countMedicalReview,
+  matchesMedicalReview,
+  medicalReviewFilters,
+  parseMedicalReview,
+  type MedicalReviewFilter,
+} from "@/lib/medical-review";
 import { useApiData } from "@/lib/use-api-data";
 import { cn } from "@/lib/utils";
 import { DownloadButtons } from "./download-buttons";
@@ -54,6 +65,14 @@ const kindStyle: Record<string, { icon: LucideIcon; tone: Tone }> = {
 };
 
 const kindOf = (kind: string): { icon: LucideIcon; tone: Tone } => kindStyle[kind] ?? { icon: Info, tone: "muted" };
+
+/** Biểu tượng + màu bộ lọc duyệt chuyên môn — cùng màu với nhãn trong bảng. */
+const reviewStyle: Record<MedicalReviewFilter, { icon: LucideIcon; tone: Tone }> = {
+  all: { icon: BookOpen, tone: "muted" },
+  stale: { icon: BookAlert, tone: "warning" },
+  none: { icon: BookDashed, tone: "muted" },
+  reviewed: { icon: BookOpenCheck, tone: "success" },
+};
 
 type SortKey = "title" | "kind" | "price";
 type Sort = { key: SortKey; dir: "asc" | "desc" } | null;
@@ -82,12 +101,32 @@ function detail(item: KnowledgeItem): string {
 
 const collator = new Intl.Collator("vi");
 
-export function ItemsTab({ canEdit, onImport }: { canEdit: boolean; onImport: () => void }) {
+export function ItemsTab({
+  canEdit,
+  onImport,
+  reviewEnabled,
+  review,
+  onReviewChange,
+  onReviewChanged,
+}: {
+  canEdit: boolean;
+  onImport: () => void;
+  /** Ngành có bộ an toàn y tế (từ GET /knowledge/status); undefined = đang tải. */
+  reviewEnabled: boolean | undefined;
+  /** Bộ lọc duyệt chuyên môn (giữ ở trang cha + đường dẫn `?review=`). */
+  review: MedicalReviewFilter;
+  onReviewChange: (value: MedicalReviewFilter) => void;
+  /** Sau khi đánh dấu/bỏ đánh dấu: tải lại số "cần duyệt lại" ở đầu trang. */
+  onReviewChanged: () => void;
+}) {
   const { data, problem, loading, reload } = useApiData(() => call(() => api.GET("/knowledge/items")));
   const [kind, setKind] = useState("all");
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState<string | null>(null);
   const [sort, setSort] = useState<Sort>(null);
+  const showReview = reviewEnabled === true;
+  // Bộ lọc từ đường dẫn áp dụng ngay cả khi trạng thái chưa tải xong; chỉ bỏ khi biết chắc ngành không dùng duyệt chuyên môn.
+  const reviewFilter: MedicalReviewFilter = reviewEnabled === false ? "all" : review;
 
   const counts = useMemo(() => {
     const result: Record<string, number> = { all: data?.length ?? 0 };
@@ -95,11 +134,14 @@ export function ItemsTab({ canEdit, onImport }: { canEdit: boolean; onImport: ()
     return result;
   }, [data]);
 
+  const reviewCounts = useMemo(() => countMedicalReview(data ?? []), [data]);
+
   const rows = useMemo(() => {
     const q = query.trim().toLowerCase();
     const filtered = (data ?? []).filter(
       (item) =>
         (kind === "all" || item.kind === kind) &&
+        matchesMedicalReview(item.medicalReview, reviewFilter) &&
         (!q || item.title.toLowerCase().includes(q) || item.code.toLowerCase().includes(q)),
     );
     if (!sort) return filtered;
@@ -117,7 +159,12 @@ export function ItemsTab({ canEdit, onImport }: { canEdit: boolean; onImport: ()
       const vb = sort.key === "title" ? b.title : b.kindLabel;
       return collator.compare(va, vb) * dir;
     });
-  }, [data, kind, query, sort]);
+  }, [data, kind, query, sort, reviewFilter]);
+
+  function reviewChanged() {
+    reload();
+    onReviewChanged();
+  }
 
   function toggleSort(key: SortKey) {
     setSort((s) => (s?.key !== key ? { key, dir: "asc" } : s.dir === "asc" ? { key, dir: "desc" } : null));
@@ -144,11 +191,14 @@ export function ItemsTab({ canEdit, onImport }: { canEdit: boolean; onImport: ()
     );
   }
 
-  const filtered = query.trim() !== "" || kind !== "all";
+  const filtered = query.trim() !== "" || kind !== "all" || reviewFilter !== "all";
   function resetFilters() {
     setQuery("");
     setKind("all");
+    if (review !== "all") onReviewChange("all");
   }
+  // Đang lọc "Cần duyệt lại" và đã duyệt hết: báo xong việc thay cho "không khớp bộ lọc".
+  const allReviewed = reviewFilter === "stale" && reviewCounts.stale === 0;
 
   return (
     <FilterLayout
@@ -179,6 +229,24 @@ export function ItemsTab({ canEdit, onImport }: { canEdit: boolean; onImport: ()
                 .map((k) => ({ value: k.value, label: k.label, count: counts[k.value] ?? 0, icon: k.value === "all" ? Database : kindOf(k.value).icon }))}
             />
           </FilterSection>
+          {showReview && (
+            <FilterSection label="Duyệt chuyên môn">
+              <FilterPills
+                label="Lọc theo duyệt chuyên môn"
+                variant="list"
+                value={review}
+                onChange={onReviewChange}
+                options={medicalReviewFilters.map((f) => ({
+                  value: f.value,
+                  label: f.label,
+                  count: f.value === "all" ? undefined : reviewCounts[f.value],
+                  alert: f.value === "stale",
+                  icon: reviewStyle[f.value].icon,
+                  tone: reviewStyle[f.value].tone,
+                }))}
+              />
+            </FilterSection>
+          )}
         </>
       }
       footer={
@@ -231,7 +299,7 @@ export function ItemsTab({ canEdit, onImport }: { canEdit: boolean; onImport: ()
                         <div className="flex min-w-0 flex-col gap-1">
                           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                             <span className="font-medium">{item.title}</span>
-                            {item.medicallyReviewed && <MedicalReviewBadge />}
+                            {showReview && <MedicalReviewBadge state={parseMedicalReview(item.medicalReview)} />}
                           </div>
                           <div className="text-xs text-muted-foreground 2xl:hidden">{item.kindLabel}</div>
                         </div>
@@ -272,10 +340,23 @@ export function ItemsTab({ canEdit, onImport }: { canEdit: boolean; onImport: ()
                           ))}
                           <dt className="text-muted-foreground">Cập nhật</dt>
                           <dd>{formatDateTime(item.updatedAt)}</dd>
-                          <dt className="text-muted-foreground">Duyệt chuyên môn</dt>
-                          <dd>
-                            <MedicalReviewToggle target="items" id={item.id} reviewed={item.medicallyReviewed} canEdit={canEdit} onChanged={reload} />
-                          </dd>
+                          {showReview && (
+                            <>
+                              <dt className="text-muted-foreground">Duyệt chuyên môn</dt>
+                              <dd>
+                                <MedicalReviewToggle
+                                  target="items"
+                                  id={item.id}
+                                  state={parseMedicalReview(item.medicalReview)}
+                                  reviewedAt={item.medicallyReviewedAt}
+                                  reviewedByName={item.medicallyReviewedByName}
+                                  updatedAt={item.updatedAt}
+                                  canEdit={canEdit}
+                                  onChanged={reviewChanged}
+                                />
+                              </dd>
+                            </>
+                          )}
                         </dl>
                       </TableCell>
                     </TableRow>
@@ -288,10 +369,10 @@ export function ItemsTab({ canEdit, onImport }: { canEdit: boolean; onImport: ()
 
         {rows.length === 0 && (
           <div className="flex flex-col items-center gap-2 px-4 py-10 text-center text-sm text-muted-foreground">
-            <IconTile icon={SearchX} tone="muted" size="md" />
-            Không có mục nào khớp bộ lọc.
+            <IconTile icon={allReviewed ? BookOpenCheck : SearchX} tone={allReviewed ? "success" : "muted"} size="md" />
+            {allReviewed ? "Đã duyệt lại hết, không còn mục nào chờ." : "Không có mục nào khớp bộ lọc."}
             <Button variant="link" size="sm" onClick={resetFilters}>
-              Xóa bộ lọc
+              {allReviewed ? "Xem tất cả" : "Xóa bộ lọc"}
             </Button>
           </div>
         )}

@@ -5,16 +5,18 @@ import { ArrowRight, BookOpenText, Bot, CalendarCheck2, CircleDollarSign, Messag
 import { ChartCard } from "@/components/charts/chart-card";
 import { RadialMeter } from "@/components/charts/radial-meter";
 import { AnimatedNumber } from "@/components/common/animated-number";
+import { aiRim, glassControl } from "@/components/common/glass";
 import { IconTile } from "@/components/common/icon-tile";
 import { StatCard } from "@/components/common/stat-card";
 import { ErrorState } from "@/components/common/states";
 import { buttonVariants } from "@/components/ui/button";
 import { call } from "@/lib/api/call";
 import { api } from "@/lib/api/client";
+import { aiCostView, formatUsdCost, formatVndCost, revenuePerCostDong, vcbRateNote } from "@/lib/ai-cost";
 import { rangeLabel } from "@/lib/reports";
 import { useApiQuery } from "@/lib/use-api-data";
 import { cn } from "@/lib/utils";
-import { count, money, moneyShort, percentText, ratio, usd } from "./report-format";
+import { count, money, percentText, ratio } from "./report-format";
 import type { ReportTabProps } from "./reports-page";
 
 /** Hiệu quả trợ lý AI: tiền bot mang về, hành trình từ tin nhắn đến lịch hoàn thành, tỷ lệ tự xử lý, chi phí AI. */
@@ -24,12 +26,16 @@ export function AiTab({ params, canMoney }: ReportTabProps) {
   const a = report.data;
   const handled = a ? ratio(a.conversationsHandledByBot, a.conversationsTotal) : null;
   const doneRate = a ? ratio(a.botBookedDone, a.botBookedAppointments) : null;
+  // Chi phí VND do BE tính (giá bán USD Vietcombank từng ngày); null = chưa có tỷ giá → chỉ hiện USD, không tính "mỗi đồng".
+  const cost = a ? aiCostView(a.aiCostUsd, a.aiCostVnd) : null;
+  const perDong = a ? revenuePerCostDong(a.revenueFromBot, a.aiCostVnd) : null;
+  const vnd = a?.aiCostVnd ?? null;
 
   return (
-    <div className={cn("flex flex-col gap-4 transition-opacity", report.stale && "opacity-70")}>
+    <div className={cn("flex flex-col gap-4", report.stale && "glass-stale")}>
       {report.problem && <ErrorState problem={report.problem} onRetry={report.reload} />}
 
-      <section aria-label="Kết quả trợ lý AI" className="relative isolate overflow-hidden rounded-2xl border border-ai/20 bg-card p-5 shadow-card sm:p-7">
+      <section aria-label="Kết quả trợ lý AI" className={cn("glass-card isolate overflow-hidden p-5 sm:p-7", aiRim)}>
         <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex flex-col gap-3">
             <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-ai-soft px-2.5 py-1 text-xs font-semibold text-ai">
@@ -40,7 +46,7 @@ export function AiTab({ params, canMoney }: ReportTabProps) {
               canMoney ? (
                 <>
                   <p className="text-sm text-muted-foreground">Doanh thu từ lịch bot tự chốt và khách đã đến làm</p>
-                  <p className="text-4xl font-bold tracking-tight text-brand-gradient sm:text-5xl" title={money(a.revenueFromBot)}>
+                  <p className="text-4xl font-bold tracking-tight text-brand-gradient sm:text-5xl">
                     <AnimatedNumber value={a.revenueFromBot} format={money} />
                   </p>
                 </>
@@ -61,13 +67,18 @@ export function AiTab({ params, canMoney }: ReportTabProps) {
               </p>
             )}
           </div>
-          {a && canMoney && a.aiCostUsd > 0 && a.revenueFromBot > 0 && (
-            <div className="flex items-center gap-3 rounded-2xl border bg-card/80 p-4 backdrop-blur">
+          {a && cost && canMoney && a.aiCostUsd > 0 && a.revenueFromBot > 0 && (
+            <div className="glass-pill flex items-center gap-3 rounded-2xl p-4">
               <IconTile icon={CircleDollarSign} tone="success" size="md" />
               <div className="flex flex-col">
                 <span className="text-xs text-muted-foreground">Chi phí AI khoảng này</span>
-                <span className="text-lg font-semibold tabular-nums">{usd(a.aiCostUsd)}</span>
-                <span className="text-xs text-muted-foreground">để mang về {moneyShort(a.revenueFromBot)}</span>
+                <span className="text-lg font-semibold tabular-nums" title={cost.hasVnd ? `${cost.secondary} · ${vcbRateNote}` : cost.secondary}>
+                  {cost.main}
+                </span>
+                <span className="text-xs text-muted-foreground">
+                  để mang về {money(a.revenueFromBot)}
+                  {perDong !== null && ` · mỗi 1 đồng AI ≈ ${Math.round(perDong).toLocaleString("vi-VN")} đồng`}
+                </span>
               </div>
             </div>
           )}
@@ -92,7 +103,7 @@ export function AiTab({ params, canMoney }: ReportTabProps) {
               <p className="text-sm text-muted-foreground">
                 {count(a.conversationsTotal - a.conversationsHandledByBot)} hội thoại cần nhân viên. Bổ sung kiến thức để bot trả lời được nhiều hơn.
               </p>
-              <Link href="/knowledge" className={cn(buttonVariants({ variant: "outline", size: "sm" }), "h-10 rounded-full sm:h-8")}>
+              <Link href="/knowledge" className={cn(buttonVariants({ variant: "outline", size: "sm" }), glassControl, "h-10 rounded-full sm:h-8")}>
                 <BookOpenText aria-hidden />
                 Mở Kho kiến thức
                 <ArrowRight aria-hidden />
@@ -105,7 +116,33 @@ export function AiTab({ params, canMoney }: ReportTabProps) {
       <div className="grid gap-3 sm:grid-cols-3">
         <StatCard tint="sky" icon={CalendarCheck2} tone="ai" label="Lịch bot chốt" value={a?.botBookedAppointments ?? 0} format={count} hint="Khách tự đặt qua chat, hệ thống kiểm tra chỗ trống" />
         <StatCard icon={UserRoundCheck} tone="success" label="Khách đã đến làm" value={a?.botBookedDone ?? 0} format={count} hint={doneRate === null ? "Chưa có lịch bot chốt" : `${percentText(doneRate)} lịch bot chốt`} />
-        <StatCard tint="butter" icon={CircleDollarSign} tone="muted" label="Chi phí AI" value={Math.round((a?.aiCostUsd ?? 0) * 100)} format={(n) => usd(n / 100)} hint={a && a.conversationsTotal ? `≈ ${usd(a.aiCostUsd / a.conversationsTotal)} mỗi hội thoại` : undefined} />
+        {vnd !== null ? (
+          <StatCard
+            tint="butter"
+            icon={CircleDollarSign}
+            tone="muted"
+            label="Chi phí AI"
+            value={vnd}
+            format={(n) => formatVndCost(n, a?.aiCostUsd)}
+            hint={
+              a && a.conversationsTotal
+                ? `≈ ${formatVndCost(vnd / a.conversationsTotal, a.aiCostUsd)} mỗi hội thoại · ${formatUsdCost(a.aiCostUsd)}`
+                : a
+                  ? formatUsdCost(a.aiCostUsd)
+                  : undefined
+            }
+          />
+        ) : (
+          <StatCard
+            tint="butter"
+            icon={CircleDollarSign}
+            tone="muted"
+            label="Chi phí AI"
+            value={Math.round((a?.aiCostUsd ?? 0) * 1_000_000)}
+            format={(n) => formatUsdCost(n / 1_000_000)}
+            hint={a && a.aiCostUsd > 0 ? cost?.secondary : undefined}
+          />
+        )}
       </div>
     </div>
   );

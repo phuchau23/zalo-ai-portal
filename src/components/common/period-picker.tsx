@@ -3,11 +3,12 @@
 import { useState } from "react";
 import { CalendarRange, Check, ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { DateInput } from "@/components/ui/date-input";
 import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { isDay, matchPreset, presetRange, presets, rangeDays, rangeLabel, vnToday, type DateRange, type PresetKey } from "@/lib/reports";
 import { cn } from "@/lib/utils";
+import { glassControl, useGlass } from "./glass";
 
 /**
  * Chọn khoảng thời gian: mốc nhanh (Hôm nay, 7/30/90 ngày, tháng này, tháng trước) + tự chọn từ ngày – đến ngày.
@@ -34,6 +35,7 @@ export function PeriodPicker({
   const current = matchPreset(value, now);
   const today = vnToday(now);
   const options = presets.filter((p) => !exclude.includes(p.key));
+  const glass = useGlass();
 
   const draftValid = isDay(draft.from) && isDay(draft.to) && draft.from <= draft.to && draft.to <= today && rangeDays(draft) <= maxDays;
   const draftError =
@@ -57,7 +59,7 @@ export function PeriodPicker({
       }}
     >
       <PopoverTrigger asChild>
-        <Button variant="outline" className={cn("h-11 justify-between gap-2 rounded-xl bg-card px-3 shadow-card sm:h-10", className)}>
+        <Button variant="outline" className={cn("h-11 justify-between gap-2 rounded-xl bg-card-base px-3 shadow-card sm:h-10", glass && cn(glassControl, "rounded-2xl"), className)}>
           <CalendarRange className="text-primary" aria-hidden />
           <span className="flex min-w-0 flex-col items-start leading-tight sm:flex-row sm:items-center sm:gap-2">
             <span className="text-sm font-semibold">{current ? presets.find((p) => p.key === current)!.label : "Tùy chọn"}</span>
@@ -100,13 +102,13 @@ export function PeriodPicker({
               <Label htmlFor="period-from" className="text-xs">
                 Từ ngày
               </Label>
-              <Input id="period-from" type="date" max={today} value={draft.from} onChange={(e) => setDraft((d) => ({ ...d, from: e.target.value }))} aria-invalid={!!draftError} />
+              <DateInput id="period-from" max={today} value={draft.from} onChange={(value) => setDraft((d) => ({ ...d, from: value }))} aria-invalid={!!draftError} />
             </div>
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="period-to" className="text-xs">
                 Đến ngày
               </Label>
-              <Input id="period-to" type="date" max={today} value={draft.to} onChange={(e) => setDraft((d) => ({ ...d, to: e.target.value }))} aria-invalid={!!draftError} />
+              <DateInput id="period-to" max={today} value={draft.to} onChange={(value) => setDraft((d) => ({ ...d, to: value }))} aria-invalid={!!draftError} />
             </div>
           </div>
           {draftError && (

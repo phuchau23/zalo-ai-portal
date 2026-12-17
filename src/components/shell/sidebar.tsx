@@ -3,23 +3,28 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, type FocusEvent, type ReactNode } from "react";
 import { motion } from "motion/react";
-import { Building2, Check, ChevronsUpDown, LogOut, PanelLeftClose, PanelLeftOpen, UserRound } from "lucide-react";
+import { Blend, Building2, Check, ChevronsUpDown, LogOut, PanelLeftClose, PanelLeftOpen, PencilLine, Square, UserRound } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import type { Me } from "@/lib/api/client";
+import { parseAppearance, useAppearance } from "@/lib/appearance";
 import { spring } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { LogoMark, Wordmark } from "@/components/brand/logo";
+import { glassShell, useGlass } from "@/components/common/glass";
 import { isActive, type NavBadge, type NavGroup, type NavItem } from "./nav-config";
+import { NavLabelEditor } from "./nav-label-editor";
 import { initials, roleLabel } from "./shell-parts";
 
-export const badgeLabels: Record<NavBadge, string> = { inbox: "khách đang chờ nhân viên", care: "khách cần chăm sóc" };
+export const badgeLabels: Record<NavBadge, string> = { inbox: "khách đang chờ nhân viên", care: "khách cần chăm sóc hoặc cần gọi điện" };
 
 /** Bề rộng thanh bên: mở rộng / thu gọn (chỉ còn biểu tượng). */
 const fullWidth = 264;
@@ -50,8 +55,12 @@ type SidebarProps = {
 export function Sidebar({ me, groups, settings, pathname, counts, busy, collapsed, onToggleCollapsed, onSwitchTenant, onLogout }: SidebarProps) {
   const [peek, setPeek] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  // Chế độ đổi tên menu (chỉ chủ doanh nghiệp): thanh bên mở rộng hết và thay danh sách bằng các ô nhập.
+  const [editing, setEditing] = useState(false);
+  const isOwner = me.currentTenant?.role === "owner";
+  const glass = useGlass();
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const open = !collapsed || peek || menuOpen;
+  const open = !collapsed || peek || menuOpen || editing;
 
   const navRef = useRef<HTMLElement>(null);
 
@@ -104,7 +113,11 @@ export function Sidebar({ me, groups, settings, pathname, counts, busy, collapse
       <motion.div aria-hidden className="hidden shrink-0 md:block" initial={false} animate={{ width: collapsed ? railWidth : fullWidth }} transition={spring} />
 
       <motion.aside
-        className="fixed inset-y-0 left-0 z-40 hidden flex-col overflow-hidden bg-shell-gradient text-shell-foreground md:flex"
+        className={cn(
+          "fixed inset-y-0 left-0 z-40 hidden flex-col overflow-hidden bg-shell-gradient text-shell-foreground transition-[background-color,border-color] duration-300 md:flex",
+          // Trang bằng kính: thanh bên là kính mờ trên cùng nền màu với nội dung.
+          glass && glassShell,
+        )}
         initial={false}
         animate={{
           width: open ? fullWidth : railWidth,
@@ -142,34 +155,59 @@ export function Sidebar({ me, groups, settings, pathname, counts, busy, collapse
 
         <TenantMenu me={me} open={open} busy={busy} onSwitch={onSwitchTenant} onOpenChange={setMenuOpen} />
 
-        <nav ref={navRef} aria-label="Menu chính" className="scrollbar-thin relative flex flex-1 flex-col gap-3 overflow-x-hidden overflow-y-auto px-3 pt-3 pb-3">
-          {groups.map((group) => (
-            <div key={group.id} className="flex flex-col gap-0.5">
-              {group.label && (
-                <div className="relative flex h-6 items-center px-[17px]">
-                  <Reveal open={open} className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wider whitespace-nowrap text-shell-muted uppercase">
-                    
-                    {group.label}
-                  </Reveal>
-                  <motion.span
-                    aria-hidden
-                    className="absolute left-[14px] h-px w-6 bg-shell-border"
-                    initial={false}
-                    animate={{ opacity: open ? 0 : 1 }}
-                  />
+        {editing ? (
+          <NavLabelEditor groups={groups} settings={settings} onClose={() => setEditing(false)} />
+        ) : (
+          <>
+            {/* Thanh cuộn của menu chỉ hiện khi rê chuột vào (Windows vẽ cả mũi tên lên/xuống, để thường trực trông rối). */}
+            <nav
+              ref={navRef}
+              aria-label="Menu chính"
+              className="relative flex flex-1 flex-col gap-3 overflow-x-hidden overflow-y-auto px-3 pt-3 pb-3 [scrollbar-width:thin] [scrollbar-color:transparent_transparent] hover:[scrollbar-color:color-mix(in_oklch,var(--foreground)_18%,transparent)_transparent] focus-within:[scrollbar-color:color-mix(in_oklch,var(--foreground)_18%,transparent)_transparent]"
+            >
+              {groups.map((group) => (
+                <div key={group.id} className="flex flex-col gap-0.5">
+                  {group.label && (
+                    <div className="relative flex h-6 items-center px-[17px]">
+                      <Reveal open={open} className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wider whitespace-nowrap text-shell-muted uppercase">
+                        
+                        {group.label}
+                      </Reveal>
+                      <motion.span
+                        aria-hidden
+                        className="absolute left-[14px] h-px w-6 bg-shell-border"
+                        initial={false}
+                        animate={{ opacity: open ? 0 : 1 }}
+                      />
+                    </div>
+                  )}
+                  {group.items.map((item) => (
+                    <SidebarLink key={item.href} item={item} open={open} active={isActive(pathname, item.href)} count={item.badge ? counts[item.badge] : 0} />
+                  ))}
                 </div>
-              )}
-              {group.items.map((item) => (
-                <SidebarLink key={item.href} item={item} open={open} active={isActive(pathname, item.href)} count={item.badge ? counts[item.badge] : 0} />
               ))}
-            </div>
-          ))}
-        </nav>
+              {isOwner && (
+                <button
+                  type="button"
+                  onClick={() => setEditing(true)}
+                  aria-label="Đổi tên menu"
+                  title="Đổi tên các mục menu cho hợp với doanh nghiệp"
+                  className="group relative flex h-9 shrink-0 cursor-pointer items-center gap-3 rounded-full pr-3 pl-[17px] text-sm text-shell-muted transition-colors hover:bg-shell-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
+                >
+                  <PencilLine className="size-[18px] shrink-0" aria-hidden />
+                  <Reveal open={open} className="relative flex-1 truncate text-left">
+                    Đổi tên menu
+                  </Reveal>
+                </button>
+              )}
+            </nav>
 
-        <div className="relative flex flex-col gap-1 border-t border-shell-border px-3 py-3">
-          {settings && <SidebarLink item={settings} open={open} active={isActive(pathname, settings.href)} count={0} />}
-          <UserMenu me={me} open={open} busy={busy} onLogout={onLogout} onOpenChange={setMenuOpen} />
-        </div>
+            <div className="relative flex flex-col gap-1 border-t border-shell-border px-3 py-3">
+              {settings && <SidebarLink item={settings} open={open} active={isActive(pathname, settings.href)} count={0} />}
+              <UserMenu me={me} open={open} busy={busy} onLogout={onLogout} onOpenChange={setMenuOpen} />
+            </div>
+          </>
+        )}
       </motion.aside>
     </>
   );
@@ -297,7 +335,7 @@ function TenantMenu({
   );
 }
 
-/** Người đang đăng nhập: bấm để mở menu Tài khoản / Đăng xuất. */
+/** Người đang đăng nhập: bấm để mở menu Tài khoản / Giao diện (lối tắt, chọn đầy đủ ở trang Tài khoản) / Đăng xuất. */
 function UserMenu({
   me,
   open,
@@ -312,6 +350,7 @@ function UserMenu({
   onOpenChange: (open: boolean) => void;
 }) {
   const role = roleLabel(me);
+  const [appearance, setAppearance] = useAppearance();
   return (
     <DropdownMenu onOpenChange={onOpenChange}>
       <DropdownMenuTrigger
@@ -342,6 +381,18 @@ function UserMenu({
             Tài khoản & mật khẩu
           </Link>
         </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">Giao diện</DropdownMenuLabel>
+        <DropdownMenuRadioGroup value={appearance} onValueChange={(value) => setAppearance(parseAppearance(value))}>
+          <DropdownMenuRadioItem value="glass" className="min-h-10 cursor-pointer">
+            <Blend aria-hidden />
+            Kính trong
+          </DropdownMenuRadioItem>
+          <DropdownMenuRadioItem value="classic" className="min-h-10 cursor-pointer">
+            <Square aria-hidden />
+            Cổ điển
+          </DropdownMenuRadioItem>
+        </DropdownMenuRadioGroup>
         <DropdownMenuSeparator />
         <DropdownMenuItem variant="destructive" disabled={busy} onSelect={onLogout} className="min-h-10 cursor-pointer">
           <LogOut aria-hidden />

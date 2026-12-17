@@ -39,6 +39,137 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/inbox/conversations/{conversationId}/resume-bot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    conversationId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/channels/costs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    from?: string;
+                    to?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["NickCostReportResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/tenants/{tenantId}/costs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    from?: string;
+                    to?: string;
+                };
+                header?: never;
+                path: {
+                    tenantId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["NickCostReportResponse"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tenant/members": {
         parameters: {
             query?: never;
@@ -631,6 +762,63 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["TenantSettingsResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tenant/nav-labels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpdateNavLabelsRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["NavLabelsResponse"];
                     };
                 };
                 /** @description Bad Request */
@@ -1735,6 +1923,1150 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/channels/zalo-personal/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": null | components["schemas"]["PersonalLoginStartRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PersonalLoginStartResponse"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Service Unavailable */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/channels/zalo-personal/login/{loginId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    loginId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PersonalLoginStatusResponse"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/channels/zalo-personal/login/{loginId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    loginId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/channels/zalo-personal/{connectionId}/reconnect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    connectionId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/channels/zalo-personal/{connectionId}/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    connectionId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PersonalSettingsRequest"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/channels/zalo-personal/{connectionId}/pacing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    connectionId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PersonalPacingRequest"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/channels/zalo-personal/{connectionId}/peers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    kind?: string;
+                };
+                header?: never;
+                path: {
+                    connectionId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ZaloPeerResponse"][];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/channels/zalo-personal/peers/{peerId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    peerId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["DecidePeerRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ZaloPeerResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/proxies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AdminProxyResponse"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AddProxyRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AdminProxyResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/proxies/{proxyId}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    proxyId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProxyTestResponse"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Service Unavailable */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/proxies/{proxyId}/retire": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    proxyId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/zalo-personal/nicks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AdminPersonalNickResponse"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/zalo-personal/{connectionId}/proxy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    connectionId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AssignProxyRequest"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/zalo-outreach/batches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OutreachBatchItemResponse"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateOutreachBatchRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OutreachBatchResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/zalo-outreach/targets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    state?: string;
+                    connectionId?: string;
+                    assignedUserId?: string;
+                    batchId?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OutreachTargetResponse"][];
+                    };
+                };
+            };
+        };
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpdateOutreachTargetsRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": number;
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/zalo-outreach/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OutreachSummaryResponse"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/zalo-outreach/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    days?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OutreachReportsResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/zalo-outreach/nicks/{connectionId}/redistribute": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    connectionId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OutreachAllocationResponse"][];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/quick-replies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["QuickReplyResponse"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["QuickReplyRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["QuickReplyResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/quick-replies/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["QuickReplyRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["QuickReplyResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/inbox/conversations": {
         parameters: {
             query?: never;
@@ -2179,6 +3511,9 @@ export interface paths {
                     tag?: string;
                     q?: string;
                     includeTest?: boolean;
+                    source?: string;
+                    page?: number;
+                    pageSize?: number;
                 };
                 header?: never;
                 path?: never;
@@ -3657,6 +4992,107 @@ export interface paths {
                 };
                 /** @description Not Found */
                 404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/care/call-list": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CallListItem"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/care/call-list/{targetId}/result": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    targetId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CallResultRequest"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -6634,6 +8070,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/customer-packages/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    filter?: string;
+                    q?: string;
+                    catalogItemId?: string;
+                    sort?: string;
+                    page?: number;
+                    pageSize?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PackageOverviewResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/customer-packages/{packageId}/redemptions": {
         parameters: {
             query?: never;
@@ -8995,6 +10473,11 @@ export interface components {
             amount: number;
             reference: null | string;
         };
+        AddProxyRequest: {
+            label: string;
+            url: string;
+            country: null | string;
+        };
         AddTeamMemberRequest: {
             email: string;
             name: string;
@@ -9055,6 +10538,40 @@ export interface components {
             costUsd: number;
             /** Format: int32 */
             calls: number;
+            /** Format: double */
+            costVnd: null | number;
+        };
+        AdminPersonalNickResponse: {
+            /** Format: uuid */
+            connectionId: string;
+            /** Format: uuid */
+            tenantId: string;
+            tenantName: string;
+            nickName: null | string;
+            status: string;
+            listenerState: string;
+            /** Format: uuid */
+            proxyId: null | string;
+        };
+        AdminProxyResponse: {
+            /** Format: uuid */
+            id: string;
+            label: string;
+            endpoint: string;
+            country: null | string;
+            exitIp: null | string;
+            status: string;
+            /** Format: int32 */
+            failCount: number;
+            /** Format: date-time */
+            lastCheckedAt: null | string;
+            lastError: null | string;
+            /** Format: date-time */
+            coolingUntil: null | string;
+            /** Format: uuid */
+            connectionId: null | string;
+            nickName: null | string;
+            tenantName: null | string;
         };
         AdminTenantDetail: {
             tenant: components["schemas"]["AdminTenantItem"];
@@ -9088,6 +10605,10 @@ export interface components {
             aiCostThisMonthUsd: number;
             /** Format: double */
             aiCostLastMonthUsd: number;
+            /** Format: double */
+            aiCostThisMonthVnd: null | number;
+            /** Format: double */
+            aiCostLastMonthVnd: null | number;
         };
         AiEffectReport: {
             /** Format: date */
@@ -9106,6 +10627,8 @@ export interface components {
             conversationsTotal: number;
             /** Format: double */
             aiCostUsd: number;
+            /** Format: double */
+            aiCostVnd: null | number;
         };
         ApplyDiscountRequest: {
             /** Format: int64 */
@@ -9210,6 +10733,10 @@ export interface components {
             /** Format: uuid */
             userId: null | string;
         };
+        AssignProxyRequest: {
+            /** Format: uuid */
+            proxyId: string;
+        };
         AttendanceResponse: {
             /** Format: uuid */
             id: string;
@@ -9271,12 +10798,56 @@ export interface components {
             isDefault: boolean;
             status: string;
         };
+        CallListItem: {
+            /** Format: uuid */
+            targetId: string;
+            /** Format: uuid */
+            contactId: string;
+            name: string;
+            phone: null | string;
+            salutation: string;
+            reason: string;
+            origin: string;
+            referrerName: null | string;
+            /** Format: uuid */
+            connectionId: null | string;
+            nickName: null | string;
+            /** Format: uuid */
+            conversationId: null | string;
+            /** Format: date-time */
+            firstMessageAt: null | string;
+            /** Format: date-time */
+            friendRequestSentAt: null | string;
+            /** Format: date-time */
+            lastCustomerMessageAt: null | string;
+            lastCustomerText: null | string;
+            /** Format: date-time */
+            since: string;
+            /** Format: int32 */
+            callAttempts: number;
+            /** Format: date-time */
+            lastCallAt: null | string;
+        };
+        CallResultRequest: {
+            result: string;
+            note: null | string;
+        };
         CancelAppointmentRequest: {
             reason: null | string;
         };
         CareCountResponse: {
             /** Format: int32 */
             open: number;
+            /**
+             * Format: int32
+             * @default 0
+             */
+            toCall: number;
+            /**
+             * Format: int32
+             * @default 0
+             */
+            toCallWarm: number;
         };
         CareSuggestionItem: {
             /** Format: uuid */
@@ -9389,15 +10960,27 @@ export interface components {
             status: string;
             lastError: null | string;
             /** Format: date-time */
-            accessTokenExpiresAt: string;
+            accessTokenExpiresAt: null | string;
             /** Format: date-time */
-            refreshTokenExpiresAt: string;
+            refreshTokenExpiresAt: null | string;
             /** Format: date-time */
             createdAt: string;
+            personal?: null | components["schemas"]["PersonalAccountInfo"];
+            customersDaily?: null | number[];
         };
         ChannelsResponse: {
             configured: boolean;
             connections: components["schemas"]["ChannelConnectionResponse"][];
+            /** @default false */
+            personalConfigured: boolean;
+            /** @default false */
+            personalFakeMode: boolean;
+            /**
+             * Format: int32
+             * @default 0
+             */
+            personalMaxAccounts: number;
+            personalPacing?: null | components["schemas"]["PersonalPacingBounds"];
         };
         ChatMessageResponse: {
             /** Format: uuid */
@@ -9417,6 +11000,8 @@ export interface components {
             waitingForBot: boolean;
             /** Format: double */
             costUsd: number;
+            /** Format: double */
+            costVnd: null | number;
             /** Format: int32 */
             aiCalls: number;
             /** Format: date-time */
@@ -9606,6 +11191,9 @@ export interface components {
             salutationSource: null | string;
             consentMarketing: boolean;
             consentSource: null | string;
+            source: string;
+            origin: null | string;
+            avatarUrl: null | string;
         };
         ContactListResponse: {
             items: components["schemas"]["ContactListItem"][];
@@ -9614,6 +11202,15 @@ export interface components {
             };
             allTags: string[];
             truncated: boolean;
+            /** Format: int32 */
+            total: number;
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pageSize: number;
+            sourceCounts: {
+                [key: string]: number;
+            };
         };
         ContactNoteItem: {
             /** Format: uuid */
@@ -9670,6 +11267,21 @@ export interface components {
             lines: components["schemas"]["InvoiceLineRequest"][];
             note: null | string;
         };
+        CreateOutreachBatchRequest: {
+            phones: string;
+            origin: string;
+            note: null | string;
+            referrerName: null | string;
+            referrerPhone: null | string;
+            /** Format: uuid */
+            connectionId: null | string;
+            attested: boolean;
+            /** @default false */
+            distribute: boolean;
+            connectionIds?: null | string[];
+            /** @default false */
+            dryRun: boolean;
+        };
         CreatePurchaseOrderRequest: {
             /** Format: uuid */
             branchId: string;
@@ -9683,9 +11295,8 @@ export interface components {
         CreateSeriesRequest: {
             first: components["schemas"]["CreateAppointmentRequest"];
             /** Format: int32 */
-            intervalDays: number;
-            /** Format: int32 */
-            occurrences: number;
+            cycleDays: number;
+            startTimes: string[];
         };
         CreateStockCountRequest: {
             /** Format: uuid */
@@ -9767,6 +11378,8 @@ export interface components {
             invoiceId: null | string;
             /** Format: date-time */
             createdAt: string;
+            payment: null | components["schemas"]["PackagePaymentResponse"];
+            serviceIds: string[];
         };
         CustomerReport: {
             /** Format: date */
@@ -9809,6 +11422,8 @@ export interface components {
             newLeads: number;
             /** Format: double */
             aiCostUsdMonth: number;
+            /** Format: double */
+            aiCostVndMonth: null | number;
             unanswered: components["schemas"]["UnansweredQuestion"][];
             truncated: boolean;
         };
@@ -9819,6 +11434,9 @@ export interface components {
             startTime: string;
             endTime: string;
         };
+        DecidePeerRequest: {
+            kind: string;
+        };
         EditAttendanceRequest: {
             /** Format: date-time */
             clockInAt: string;
@@ -9828,6 +11446,10 @@ export interface components {
         };
         EnqueuedJobResponse: {
             jobId: string;
+        };
+        FeatureFlags: {
+            commissions: boolean;
+            attendance: boolean;
         };
         HandoffSettingsResponse: {
             handoffMessage: string;
@@ -9852,6 +11474,8 @@ export interface components {
             careAutoSend: boolean;
             careSendStart: string;
             careSendEnd: string;
+            /** Format: int32 */
+            outreachReportHours: number;
         };
         HttpValidationProblemDetails: {
             type?: null | string;
@@ -9893,6 +11517,9 @@ export interface components {
             lastMessageAt: null | string;
             lastMessagePreview: null | string;
             lastSender: null | string;
+            /** Format: date-time */
+            botPausedUntil?: null | string;
+            connectionName?: null | string;
         };
         InboxMessage: {
             /** Format: uuid */
@@ -10033,6 +11660,8 @@ export interface components {
             merged: number;
             /** Format: int32 */
             deleted: number;
+            /** Format: int32 */
+            needsMedicalReview: number;
         };
         KnowledgeDiffItemResponse: {
             key: string;
@@ -10047,6 +11676,7 @@ export interface components {
             similarity: null | number;
             defaultSelected: boolean;
             changes: components["schemas"]["KnowledgeFieldChangeResponse"][];
+            losesMedicalReview: boolean;
         };
         KnowledgeDiffSummaryResponse: {
             /** Format: int32 */
@@ -10072,6 +11702,10 @@ export interface components {
             /** Format: int32 */
             chunkCount: number;
             medicallyReviewed: boolean;
+            medicalReview: string;
+            /** Format: date-time */
+            medicallyReviewedAt: null | string;
+            medicallyReviewedByName: null | string;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -10125,8 +11759,25 @@ export interface components {
             title: string;
             fields: components["schemas"]["KnowledgeFieldValueResponse"][];
             medicallyReviewed: boolean;
+            medicalReview: string;
+            /** Format: date-time */
+            medicallyReviewedAt: null | string;
+            medicallyReviewedByName: null | string;
             /** Format: date-time */
             updatedAt: string;
+        };
+        KnowledgeMedicalReviewSummary: {
+            enabled: boolean;
+            /** Format: int32 */
+            itemsStale: number;
+            /** Format: int32 */
+            itemsNotReviewed: number;
+            /** Format: int32 */
+            itemsReviewed: number;
+            /** Format: int32 */
+            documentsStale: number;
+            /** Format: int32 */
+            documentsNotReviewed: number;
         };
         KnowledgeSearchRequest: {
             query: string;
@@ -10160,6 +11811,7 @@ export interface components {
             chunksPendingIndex: number;
             /** Format: int32 */
             documentsProcessing: number;
+            medicalReview: components["schemas"]["KnowledgeMedicalReviewSummary"];
         };
         LeadFieldValue: {
             key: string;
@@ -10183,6 +11835,7 @@ export interface components {
             isSuperAdmin: boolean;
             currentTenant: null | components["schemas"]["TenantSummary"];
             tenants: components["schemas"]["TenantSummary"][];
+            features: components["schemas"]["FeatureFlags"];
         };
         NamedAmount: {
             /** Format: uuid */
@@ -10193,10 +11846,69 @@ export interface components {
             /** Format: int32 */
             count: number;
         };
+        NavLabelsResponse: {
+            labels: {
+                [key: string]: string;
+            };
+        };
         NewContactRequest: {
             name: string;
             phone: null | string;
             salutation: null | string;
+        };
+        NickCostDayResponse: {
+            /** Format: date */
+            date: string;
+            /** Format: double */
+            costUsd: number;
+            /** Format: double */
+            usdVnd: number;
+            /** Format: double */
+            costVnd: number;
+            rateApproximated: boolean;
+        };
+        NickCostReportResponse: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            rateSource: string;
+            /** Format: double */
+            cardFeePercent: number;
+            /** Format: double */
+            averageRate: null | number;
+            approximatedDays: string[];
+            nicks: components["schemas"]["NickCostResponse"][];
+            other: components["schemas"]["NickCostResponse"];
+            /** Format: double */
+            totalUsd: number;
+            /** Format: double */
+            totalVnd: number;
+        };
+        NickCostResponse: {
+            /** Format: uuid */
+            connectionId: null | string;
+            name: null | string;
+            channel: null | string;
+            /** Format: double */
+            costUsd: number;
+            /** Format: double */
+            costVnd: number;
+            /** Format: int32 */
+            chatCalls: number;
+            /** Format: int32 */
+            embedCalls: number;
+            /** Format: int64 */
+            inputTokens: number;
+            /** Format: int64 */
+            outputTokens: number;
+            /** Format: int32 */
+            contactsReached: number;
+            /** Format: int32 */
+            contactsReplied: number;
+            /** Format: int32 */
+            appointments: number;
+            days: components["schemas"]["NickCostDayResponse"][];
         };
         OccupancyCell: {
             day: components["schemas"]["DayOfWeek"];
@@ -10229,6 +11941,161 @@ export interface components {
             /** Format: int64 */
             openingCash: number;
         };
+        OutreachActivityResponse: {
+            /** Format: uuid */
+            targetId: string;
+            name: null | string;
+            phoneMasked: null | string;
+            state: string;
+            /** Format: date-time */
+            at: string;
+        };
+        OutreachAllocationResponse: {
+            /** Format: uuid */
+            connectionId: string;
+            nickName: null | string;
+            /** Format: int32 */
+            assigned: number;
+            /** Format: int32 */
+            queuedAfter: number;
+            /** Format: int32 */
+            etaDays: number;
+        };
+        OutreachBatchItemResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            createdAt: string;
+            origin: string;
+            referrerName: null | string;
+            /** Format: int32 */
+            acceptedCount: number;
+            /** Format: int32 */
+            skippedCount: number;
+            /** Format: uuid */
+            connectionId: null | string;
+        };
+        OutreachBatchReportResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            createdAt: string;
+            origin: string;
+            referrerName: null | string;
+            connectionIds: string[];
+            /** Format: int32 */
+            total: number;
+            /** Format: int32 */
+            reached: number;
+            /** Format: int32 */
+            replied: number;
+            /** Format: int32 */
+            converted: number;
+            /** Format: int32 */
+            waiting: number;
+            /** Format: int32 */
+            silent: number;
+            /** Format: int32 */
+            noZalo: number;
+            /** Format: int32 */
+            notYet: number;
+            /** Format: int32 */
+            declined: number;
+            /** Format: int32 */
+            other: number;
+            /** Format: date-time */
+            reportDueAt: string;
+            /** Format: date-time */
+            reportSentAt: null | string;
+        };
+        OutreachBatchResponse: {
+            /** Format: uuid */
+            batchId: null | string;
+            /** Format: int32 */
+            accepted: number;
+            skipped: components["schemas"]["OutreachSkipResponse"][];
+            /** Format: int32 */
+            etaDays: number;
+            allocations: components["schemas"]["OutreachAllocationResponse"][];
+            dryRun: boolean;
+        };
+        OutreachRatesResponse: {
+            /** Format: int32 */
+            invites: number;
+            /** Format: int32 */
+            accepted: number;
+            /** Format: int32 */
+            firstMessages: number;
+            /** Format: int32 */
+            negatives: number;
+        };
+        OutreachReportsResponse: {
+            /** Format: int32 */
+            hours: number;
+            telegramConnected: boolean;
+            batches: components["schemas"]["OutreachBatchReportResponse"][];
+        };
+        OutreachSkipResponse: {
+            phone: string;
+            reason: string;
+            /** Format: date-time */
+            retryAfter?: null | string;
+        };
+        OutreachSummaryResponse: {
+            /** Format: uuid */
+            connectionId: string;
+            nickName: null | string;
+            limits: components["schemas"]["PacingLimitsResponse"];
+            usage: components["schemas"]["PacingUsageResponse"];
+            /** Format: int32 */
+            queued: number;
+            /** Format: int32 */
+            etaDays: number;
+            level: string;
+            /** Format: date-time */
+            nextSendAt: null | string;
+            stateCounts: {
+                [key: string]: number;
+            };
+            /** Format: int32 */
+            booked: number;
+            recent: components["schemas"]["OutreachActivityResponse"][];
+            holdingForReplies: boolean;
+            /** Format: int32 */
+            toCall: number;
+        };
+        OutreachTargetResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            contactId: string;
+            name: null | string;
+            phoneMasked: null | string;
+            state: string;
+            /** Format: uuid */
+            connectionId: null | string;
+            /** Format: uuid */
+            assignedUserId: null | string;
+            leadStatus: string;
+            origin: null | string;
+            /** Format: uuid */
+            conversationId: null | string;
+            /** Format: date-time */
+            nextAppointmentAt: null | string;
+            /** Format: date-time */
+            friendRequestSentAt: null | string;
+            /** Format: date-time */
+            firstMessageAt: null | string;
+            /** Format: date-time */
+            repliedAt: null | string;
+            /** Format: date-time */
+            nextActionAt: null | string;
+            lastError: null | string;
+            /** Format: uuid */
+            batchId: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
         OutstandingInvoice: {
             /** Format: uuid */
             invoiceId: string;
@@ -10251,11 +12118,120 @@ export interface components {
             /** Format: int64 */
             walletBalances: number;
         };
+        PacingLimitsResponse: {
+            /** Format: int32 */
+            invitesPerDay: number;
+            /** Format: int32 */
+            newContactsPerDay: number;
+            /** Format: int32 */
+            messagesPerDay: number;
+            /** Format: int32 */
+            messagesPerHour: number;
+            /** Format: int32 */
+            findUserPerDay: number;
+            /** Format: int32 */
+            newNickWeek: null | number;
+        };
+        PacingUsageResponse: {
+            /** Format: int32 */
+            invites: number;
+            /** Format: int32 */
+            newContacts: number;
+            /** Format: int32 */
+            messages: number;
+            /** Format: int32 */
+            findUser: number;
+        };
         PackageContentItem: {
             /** Format: uuid */
             serviceId: string;
             /** Format: int32 */
             sessionCount: number;
+        };
+        PackageOption: {
+            /** Format: uuid */
+            catalogItemId: string;
+            name: string;
+            /** Format: int32 */
+            count: number;
+        };
+        PackageOverviewItem: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            contactId: string;
+            contactName: string;
+            avatarUrl: null | string;
+            /** Format: uuid */
+            catalogItemId: string;
+            name: string;
+            /** Format: int32 */
+            totalSessions: number;
+            /** Format: int32 */
+            usedSessions: number;
+            /** Format: int32 */
+            remaining: number;
+            /** Format: date-time */
+            expiresAt: null | string;
+            state: string;
+            lowSessions: boolean;
+            expiringSoon: boolean;
+            /** Format: date-time */
+            lastUsedAt: null | string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: int64 */
+            unusedValue: null | number;
+            payment: null | components["schemas"]["PackagePaymentResponse"];
+        };
+        PackageOverviewResponse: {
+            items: components["schemas"]["PackageOverviewItem"][];
+            counts: {
+                [key: string]: number;
+            };
+            summary: components["schemas"]["PackageOverviewSummary"];
+            packages: components["schemas"]["PackageOption"][];
+            /** Format: int32 */
+            total: number;
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pageSize: number;
+            truncated: boolean;
+            /** Format: int32 */
+            lowSessionsThreshold: number;
+            /** Format: int32 */
+            expiringWithinDays: number;
+        };
+        PackageOverviewSummary: {
+            /** Format: int32 */
+            customers: number;
+            /** Format: int32 */
+            usablePackages: number;
+            /** Format: int32 */
+            unusedSessions: number;
+            /** Format: int64 */
+            unusedValue: null | number;
+            /** Format: int32 */
+            lowSessions: number;
+            /** Format: int32 */
+            expiringSoon: number;
+            /** Format: int32 */
+            owingPackages: number;
+            /** Format: int64 */
+            debt: null | number;
+        };
+        PackagePaymentResponse: {
+            /** Format: uuid */
+            invoiceId: string;
+            /** Format: int32 */
+            invoiceNumber: number;
+            /** Format: int64 */
+            total: number;
+            /** Format: int64 */
+            paid: number;
+            /** Format: int64 */
+            due: number;
         };
         PackageRedemptionResponse: {
             /** Format: uuid */
@@ -10288,6 +12264,87 @@ export interface components {
             /** Format: int32 */
             invoices: number;
         };
+        PersonalAccountInfo: {
+            listenerState: string;
+            /** Format: int32 */
+            lastStateCode: null | number;
+            /** Format: date-time */
+            listenerStateChangedAt: null | string;
+            /** Format: date-time */
+            lastSeenAt: null | string;
+            treatFriendsAsCustomers: boolean;
+            /** Format: int32 */
+            staffPauseMinutes: number;
+            /** Format: int32 */
+            pendingPeers: number;
+            /** @default safe */
+            pacingMode: string;
+            /** @default true */
+            autoBrake: boolean;
+            /** Format: int32 */
+            customInvitesPerDay?: null | number;
+            /** Format: int32 */
+            customNewContactsPerDay?: null | number;
+            /** Format: int32 */
+            customMessagesPerDay?: null | number;
+            limits?: null | components["schemas"]["PacingLimitsResponse"];
+            usage?: null | components["schemas"]["PacingUsageResponse"];
+            /** @default normal */
+            outreachLevel: string;
+            outreachLevelReason?: null | string;
+            /** Format: date-time */
+            outreachPausedUntil?: null | string;
+            /** @default none */
+            proxy: string;
+            /** Format: date-time */
+            connectedAt?: null | string;
+            rates7d?: null | components["schemas"]["OutreachRatesResponse"];
+        };
+        PersonalLoginStartRequest: {
+            /** Format: uuid */
+            connectionId: null | string;
+        };
+        PersonalLoginStartResponse: {
+            loginId: string;
+        };
+        PersonalLoginStatusResponse: {
+            state: string;
+            qrPng: null | string;
+            /** Format: uuid */
+            connectionId: null | string;
+            error: null | string;
+            displayName: null | string;
+        };
+        PersonalPacingBounds: {
+            /** Format: int32 */
+            maxInvitesPerDay: number;
+            /** Format: int32 */
+            maxNewContactsPerDay: number;
+            /** Format: int32 */
+            maxMessagesPerDay: number;
+            /** Format: int32 */
+            safeInvitesPerDay: number;
+            /** Format: int32 */
+            safeNewContactsPerDay: number;
+            /** Format: int32 */
+            safeMessagesPerDay: number;
+        };
+        PersonalPacingRequest: {
+            mode: string;
+            /** Format: int32 */
+            invitesPerDay: null | number;
+            /** Format: int32 */
+            newContactsPerDay: null | number;
+            /** Format: int32 */
+            messagesPerDay: null | number;
+            autoBrake: boolean;
+            confirmRisk: boolean;
+        };
+        PersonalSettingsRequest: {
+            treatFriendsAsCustomers: boolean;
+            /** Format: int32 */
+            staffPauseMinutes: number;
+        };
         PhoneDueItem: {
             /** Format: uuid */
             noteId: string;
@@ -10317,6 +12374,13 @@ export interface components {
             status?: null | number;
             detail?: null | string;
             instance?: null | string;
+        };
+        ProxyTestResponse: {
+            ok: boolean;
+            exitIp: null | string;
+            /** Format: int32 */
+            latencyMs: null | number;
+            error: null | string;
         };
         PurchaseLineRequest: {
             /** Format: uuid */
@@ -10357,6 +12421,24 @@ export interface components {
         };
         PurgeTenantRequest: {
             confirmName: string;
+        };
+        QuickReplyRequest: {
+            shortcut: string;
+            title: string;
+            content: string;
+            /** Format: int32 */
+            sortOrder: number;
+        };
+        QuickReplyResponse: {
+            /** Format: uuid */
+            id: string;
+            shortcut: string;
+            title: string;
+            content: string;
+            /** Format: int32 */
+            sortOrder: number;
+            /** Format: date-time */
+            updatedAt: string;
         };
         ReceiptResponse: {
             text: string;
@@ -10617,6 +12699,7 @@ export interface components {
             status: string;
             /** Format: uuid */
             userId: null | string;
+            serviceIds?: null | string[];
         };
         StaffShiftResponse: {
             /** Format: uuid */
@@ -10738,6 +12821,7 @@ export interface components {
             status: string;
             botTone: string;
             botInstructions: null | string;
+            aiDisclosureEnabled: boolean;
         };
         TenantSummary: {
             /** Format: uuid */
@@ -10750,6 +12834,9 @@ export interface components {
             permissions: string[];
             /** Format: uuid */
             branchId: null | string;
+            navLabels: {
+                [key: string]: string;
+            };
         };
         TimeOffItem: {
             /** Format: uuid */
@@ -10824,6 +12911,7 @@ export interface components {
         UpdateBotStyleRequest: {
             botTone: string;
             botInstructions: null | string;
+            aiDisclosureEnabled?: null | boolean;
         };
         UpdateCareSuggestionRequest: {
             status: string;
@@ -10905,10 +12993,28 @@ export interface components {
             careSendStart: string;
             /** @default 20:00 */
             careSendEnd: string;
+            /**
+             * Format: int32
+             * @default 24
+             */
+            outreachReportHours: number;
         };
         UpdateInvoiceLinesRequest: {
             lines: components["schemas"]["InvoiceLineRequest"][];
             note: null | string;
+        };
+        UpdateNavLabelsRequest: {
+            labels: {
+                [key: string]: string;
+            };
+        };
+        UpdateOutreachTargetsRequest: {
+            ids: string[];
+            /** Format: uuid */
+            assignedUserId: null | string;
+            stop: boolean;
+            /** Format: uuid */
+            moveToConnectionId?: null | string;
         };
         UpdateSubscriptionRequest: {
             plan: string;
@@ -11012,6 +13118,20 @@ export interface components {
             note: null | string;
             /** Format: date-time */
             at: string;
+        };
+        ZaloPeerResponse: {
+            /** Format: uuid */
+            id: string;
+            externalUserId: string;
+            displayName: null | string;
+            isFriend: boolean;
+            kind: string;
+            /** Format: uuid */
+            contactId: null | string;
+            /** Format: date-time */
+            firstSeenAt: string;
+            /** Format: date-time */
+            lastSeenAt: string;
         };
     };
     responses: never;

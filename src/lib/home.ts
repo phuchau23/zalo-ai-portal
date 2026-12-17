@@ -46,15 +46,3 @@ export function setupProgress(steps: SetupStep[]): { done: number; total: number
   return { done, total: steps.length, next: steps.find((s) => !s.done) ?? null };
 }
 
-/** Số tiền gọn cho ô thống kê: 1.250.000 → "1,25 tr"; 12.500.000 → "12,5 tr"; dưới 1 triệu giữ đủ số. */
-export function compactVnd(value: number): string {
-  const abs = Math.abs(value);
-  if (abs >= 1_000_000_000) return `${trim(value / 1_000_000_000)} tỷ`;
-  if (abs >= 1_000_000) return `${trim(value / 1_000_000)} tr`;
-  return `${value.toLocaleString("vi-VN")} đ`;
-}
-
-function trim(n: number): string {
-  const digits = Math.abs(n) >= 100 ? 0 : Math.abs(n) >= 10 ? 1 : 2;
-  return n.toLocaleString("vi-VN", { maximumFractionDigits: digits });
-}

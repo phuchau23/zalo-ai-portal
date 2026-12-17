@@ -68,7 +68,7 @@ export function BarList({
                   <span
                     className={cn(
                       "flex size-5 shrink-0 items-center justify-center rounded-md text-[11px] font-semibold tabular-nums",
-                      index === 0 ? toneRank[tone] : "bg-card/80 text-muted-foreground ring-1 ring-border",
+                      index === 0 ? toneRank[tone] : "bg-card-base/80 text-muted-foreground ring-1 ring-border",
                     )}
                     aria-hidden
                   >

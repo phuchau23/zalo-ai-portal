@@ -36,6 +36,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { DateInput } from "@/components/ui/date-input";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -43,15 +44,16 @@ import { call } from "@/lib/api/call";
 import { api, type AdminTenantDetail, type Plan } from "@/lib/api/client";
 import { problemMessage, type ApiProblem } from "@/lib/api/problem";
 import { expiryState, formatVnDate, isoToVnDate, monthLabel, quotaLabel, tenantStatusLabel, vnDateToIso } from "@/lib/admin";
+import { aiCostView, formatSeriesValue, formatUsdCost, monthlyCostSeries, sumVnd, vcbRateNote } from "@/lib/ai-cost";
 import { niceMax } from "@/lib/dashboard";
 import { formatDateTime } from "@/lib/format";
 import { easeOut } from "@/lib/motion";
 import { useApiData } from "@/lib/use-api-data";
 import { cn } from "@/lib/utils";
-import { formatUsd, formatVnd } from "../../chat-test/labels";
 import { ActionError, MotionItem, MotionList, SavedNote } from "../../settings/settings-ui";
 import { StatTile } from "../admin-tenants";
 import { Field } from "../field";
+import { TenantNickCosts } from "./tenant-nick-costs";
 
 export function TenantDetail({ tenantId }: { tenantId: string }) {
   const { data, problem, reload } = useApiData(() => call(() => api.GET("/admin/tenants/{tenantId}", { params: { path: { tenantId } } })));
@@ -72,6 +74,10 @@ export function TenantDetail({ tenantId }: { tenantId: string }) {
   const active = t.status === "active";
   const expiry = expiryState(t.expiresAt);
   const owners = data.members.filter((m) => m.role === "owner").length;
+  const yearCost = aiCostView(
+    data.monthlyCosts.reduce((s, m) => s + m.costUsd, 0),
+    sumVnd(data.monthlyCosts.map((m) => ({ usd: m.costUsd, vnd: m.costVnd }))),
+  );
   return (
     <div className="flex flex-col gap-6">
       <PageHeader back={{ href: "/admin", label: "Quản trị hệ thống" }} title="Chi tiết doanh nghiệp" icon={Building2} />
@@ -109,8 +115,10 @@ export function TenantDetail({ tenantId }: { tenantId: string }) {
         <StatTile icon={MessagesSquare} tone="success" label="Hội thoại tháng này" hint={t.quota === null ? "Không giới hạn" : `Hạn mức ${t.quota}`}>
           <AnimatedNumber value={t.conversationsThisMonth} />
         </StatTile>
-        <StatTile icon={Bot} tone="ai" label="Chi phí AI 12 tháng" hint={`≈ ${formatVnd(data.monthlyCosts.reduce((s, m) => s + m.costUsd, 0))}`}>
-          <span className="tabular">{formatUsd(data.monthlyCosts.reduce((s, m) => s + m.costUsd, 0))}</span>
+        <StatTile icon={Bot} tone="ai" label="Chi phí AI 12 tháng" hint={yearCost.secondary}>
+          <span className="tabular" title={yearCost.hasVnd ? vcbRateNote : undefined}>
+            {yearCost.main}
+          </span>
         </StatTile>
         <StatTile icon={Users} label="Tài khoản" hint={`${owners} chủ doanh nghiệp`}>
           <AnimatedNumber value={data.members.length} />
@@ -129,6 +137,7 @@ export function TenantDetail({ tenantId }: { tenantId: string }) {
         <div className="flex min-w-0 flex-col gap-6">
           <SubscriptionForm detail={data} plans={plans ?? []} onSaved={reload} />
           <CostChart detail={data} />
+          <TenantNickCosts tenantId={tenantId} />
           <section aria-labelledby="members" className="surface flex flex-col gap-4 p-5">
             <SectionHeader icon={Users} title={<span id="members">Tài khoản ({data.members.length})</span>} />
             <MotionList label="Tài khoản của doanh nghiệp" className="gap-2">
@@ -241,7 +250,7 @@ function SubscriptionForm({ detail, plans, onSaved }: { detail: AdminTenantDetai
           </Select>
         </Field>
         <Field id="s-expires" label="Hạn thuê" hint="Trống = không thời hạn." error={errors.expiresAt}>
-          <Input id="s-expires" type="date" value={expiresOn} onChange={(e) => edit(setExpiresOn)(e.target.value)} className="h-11 sm:h-9" />
+          <DateInput id="s-expires" value={expiresOn} onChange={(value) => edit(setExpiresOn)(value)} className="h-11 sm:h-9" />
         </Field>
         <Field id="s-quota" label="Hạn mức riêng" hint={`Trống = theo gói (${planQuota ?? "không giới hạn"}).`} error={errors.conversationQuota}>
           <Input id="s-quota" type="number" inputMode="numeric" min={0} value={quota} onChange={(e) => edit(setQuota)(e.target.value)} aria-invalid={Boolean(errors.conversationQuota)} className="h-11 sm:h-9" />
@@ -268,9 +277,12 @@ function SubscriptionForm({ detail, plans, onSaved }: { detail: AdminTenantDetai
 /** Một chuỗi số (chi phí AI theo tháng) → cột dải màu mọc lên; di chuột/focus xem số; có bảng số liệu. */
 function CostChart({ detail }: { detail: AdminTenantDetail }) {
   const months = detail.monthlyCosts;
-  const max = Math.max(...months.map((m) => m.costUsd), 0);
+  // VND chính xác do BE tính; có tháng tốn tiền mà chưa có tỷ giá → cả biểu đồ vẽ theo USD (không trộn hai đơn vị).
+  const series = monthlyCostSeries(months);
+  const max = series.max;
   const top = max === 0 ? 1 : max;
-  const total = months.reduce((sum, m) => sum + m.costUsd, 0);
+  const show = (i: number) => formatSeriesValue(series.values[i], series.unit, months[i].costUsd);
+  const usdOf = (i: number) => formatUsdCost(months[i].costUsd);
   return (
     <figure className="surface flex flex-col gap-4 p-5">
       <figcaption className="flex flex-wrap items-center justify-between gap-2">
@@ -279,7 +291,8 @@ function CostChart({ detail }: { detail: AdminTenantDetail }) {
           <span className="text-base font-semibold tracking-tight">Chi phí AI 12 tháng</span>
         </span>
         <span className="rounded-full bg-ai-soft px-3 py-1 text-xs font-medium text-ai">
-          Tổng {formatUsd(total)} ≈ {formatVnd(total)}
+          Tổng {formatSeriesValue(series.total, series.unit, series.totalUsd)}
+          {series.unit === "vnd" && <span className="font-normal"> · {formatUsdCost(series.totalUsd)}</span>}
         </span>
       </figcaption>
       <ol className="flex h-40 items-end gap-1 border-b border-dashed" aria-label="Chi phí AI theo tháng">
@@ -287,12 +300,12 @@ function CostChart({ detail }: { detail: AdminTenantDetail }) {
           <li
             key={m.month}
             tabIndex={0}
-            aria-label={`Tháng ${monthLabel(m.month)}: ${formatUsd(m.costUsd)}, ${m.calls} lần gọi AI`}
+            aria-label={`Tháng ${monthLabel(m.month)}: ${show(i)}${series.unit === "vnd" ? ` (${usdOf(i)})` : ""}, ${m.calls} lần gọi AI`}
             className="group relative flex h-full min-w-0 flex-1 items-end rounded-md outline-none hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring/50"
           >
             <motion.div
               className="w-full origin-bottom rounded-t-md bg-primary opacity-85 transition-opacity group-hover:opacity-100"
-              style={{ height: `${(m.costUsd / top) * 100}%` }}
+              style={{ height: `${(series.values[i] / top) * 100}%` }}
               initial={{ scaleY: 0 }}
               animate={{ scaleY: 1 }}
               transition={{ duration: 0.6, delay: i * 0.03, ease: easeOut }}
@@ -301,7 +314,8 @@ function CostChart({ detail }: { detail: AdminTenantDetail }) {
               role="tooltip"
               className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-1 hidden -translate-x-1/2 rounded-lg border bg-popover px-2.5 py-1.5 text-xs whitespace-nowrap text-popover-foreground shadow-card-hover group-hover:block group-focus-visible:block"
             >
-              <span className="text-muted-foreground">Tháng {monthLabel(m.month)}</span> <span className="tabular font-semibold">{formatUsd(m.costUsd)}</span>
+              <span className="text-muted-foreground">Tháng {monthLabel(m.month)}</span> <span className="tabular font-semibold">{show(i)}</span>
+              {series.unit === "vnd" && <span className="tabular text-muted-foreground"> · {usdOf(i)}</span>}
             </div>
           </li>
         ))}
@@ -320,21 +334,26 @@ function CostChart({ detail }: { detail: AdminTenantDetail }) {
             <tr className="border-b text-xs text-muted-foreground">
               <th className="py-1.5 font-medium">Tháng</th>
               <th className="py-1.5 text-right font-medium">Chi phí</th>
+              {series.unit === "vnd" && <th className="py-1.5 text-right font-medium">USD</th>}
               <th className="py-1.5 text-right font-medium">Lần gọi</th>
             </tr>
           </thead>
           <tbody>
-            {months.map((m) => (
+            {months.map((m, i) => (
               <tr key={m.month} className="border-b last:border-0">
                 <td className="py-1.5">{monthLabel(m.month)}</td>
-                <td className="tabular py-1.5 text-right">{formatUsd(m.costUsd)}</td>
+                <td className="tabular py-1.5 text-right">{show(i)}</td>
+                {series.unit === "vnd" && <td className="tabular py-1.5 text-right text-muted-foreground">{usdOf(i)}</td>}
                 <td className="tabular py-1.5 text-right">{m.calls.toLocaleString("vi-VN")}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </details>
-      <span className="sr-only">Trục cao nhất {formatUsd(niceMax(max))}</span>
+      <p className="text-xs text-pretty text-muted-foreground">
+        {series.unit === "vnd" ? `${vcbRateNote}.` : "Có tháng chưa có tỷ giá để đổi ra đồng nên biểu đồ tạm hiện theo USD."}
+      </p>
+      <span className="sr-only">Trục cao nhất {formatSeriesValue(niceMax(max), series.unit)}</span>
     </figure>
   );
 }

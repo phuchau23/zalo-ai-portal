@@ -1,21 +1,25 @@
 "use client";
 
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
+import Link from "next/link";
 import { Bot, CalendarClock, CalendarOff, CircleAlert, CircleCheck, IdCard, LoaderCircle, Plus, Trash2 } from "lucide-react";
 import { Field } from "@/components/common/field";
+import { FilterPills } from "@/components/common/filter-pills";
 import { IconTile } from "@/components/common/icon-tile";
 import { SectionHeader } from "@/components/common/page-header";
 import { ErrorState, LoadingRows } from "@/components/common/states";
 import { WeekWindowsEditor } from "@/components/common/week-windows-editor";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { DateInput } from "@/components/ui/date-input";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { call } from "@/lib/api/call";
-import { api, type Branch, type CatalogItem, type StaffMember, type TeamMember, type TimeOff } from "@/lib/api/client";
+import { api, type Appointment, type Branch, type CatalogItem, type StaffMember, type TeamMember, type TimeOff } from "@/lib/api/client";
 import { problemMessage, type ApiProblem } from "@/lib/api/problem";
-import { emptyToNull, localToIso } from "@/lib/crm";
+import { emptyToNull, timeOffConflicts } from "@/lib/crm";
 import { formatDateTime } from "@/lib/format";
+import { leaveLabel, leaveParts, leaveRange, type LeavePart } from "@/lib/time-off";
 import { useApiData } from "@/lib/use-api-data";
 import { cn } from "@/lib/utils";
 import { StaffForm } from "./staff-form";
@@ -217,27 +221,35 @@ function ShiftTemplatesEditor({
 }
 
 function TimeOffEditor({ staffId, timeOff, canEdit, onChanged }: { staffId: string; timeOff: TimeOff[]; canEdit: boolean; onChanged: () => void }) {
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
+  // Nghỉ theo ngày (chủ dự án 2026-12-01): Từ ngày · Đến ngày (mặc định cùng ngày) · một ngày thì chọn thêm buổi.
+  const [fromDate, setFromDate] = useState("");
+  const [toDate, setToDate] = useState("");
+  const [part, setPart] = useState<LeavePart>("full");
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [problem, setProblem] = useState<ApiProblem | null>(null);
+  const singleDay = Boolean(fromDate) && fromDate === toDate;
+  const range = leaveRange(fromDate, toDate, part);
+
+  function changeFrom(value: string) {
+    setFromDate(value);
+    // Chọn ngày đầu → ngày cuối mặc định cùng ngày (nghỉ một ngày là phổ biến nhất); ngày cuối trước ngày đầu thì kéo theo.
+    if (!toDate || toDate < value) setToDate(value);
+  }
 
   async function add(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const fromAt = localToIso(from);
-    const toAt = localToIso(to);
-    if (!fromAt || !toAt) return setError("Chọn đủ thời điểm bắt đầu và kết thúc.");
-    if (fromAt >= toAt) return setError("Thời điểm kết thúc phải sau bắt đầu.");
+    if (!range) return setError("Chọn ngày bắt đầu và ngày kết thúc (không trước ngày bắt đầu).");
     setError(null);
     setBusy(true);
     setProblem(null);
-    const result = await call(() => api.POST("/staff/{staffId}/time-off", { params: { path: { staffId } }, body: { fromAt, toAt, reason: emptyToNull(reason) } }));
+    const result = await call(() => api.POST("/staff/{staffId}/time-off", { params: { path: { staffId } }, body: { fromAt: range.fromAt, toAt: range.toAt, reason: emptyToNull(reason) } }));
     setBusy(false);
     if (!result.ok) return setProblem(result.problem);
-    setFrom("");
-    setTo("");
+    setFromDate("");
+    setToDate("");
+    setPart("full");
     setReason("");
     onChanged();
   }
@@ -253,21 +265,65 @@ function TimeOffEditor({ staffId, timeOff, canEdit, onChanged }: { staffId: stri
 
   const sorted = [...timeOff].sort((a, b) => b.fromAt.localeCompare(a.fromAt));
   const p = `to-${staffId}`;
+
+  // Lịch hẹn còn hiệu lực rơi vào các khoảng nghỉ sắp tới (hệ thống không tự hủy — chủ DN dời hoặc hủy). Chủ dự án yêu cầu 2026-11-29.
+  // Mốc "bây giờ" chốt một lần lúc mở hồ sơ (render phải thuần, không gọi Date.now mỗi lần vẽ).
+  const [openedAt] = useState(() => Date.now());
+  const upcoming = useMemo(() => timeOff.filter((t) => Date.parse(t.toAt) > openedAt), [timeOff, openedAt]);
+  const rangeKey = upcoming.map((t) => `${t.id}:${t.fromAt}:${t.toAt}`).join("|");
+  const [appointments, setAppointments] = useState<{ key: string; list: Appointment[] } | null>(null);
+  useEffect(() => {
+    if (upcoming.length === 0) return;
+    const from = upcoming.reduce((m, t) => (t.fromAt < m ? t.fromAt : m), upcoming[0].fromAt);
+    const to = upcoming.reduce((m, t) => (t.toAt > m ? t.toAt : m), upcoming[0].toAt);
+    let cancelled = false;
+    void (async () => {
+      const result = await call(() => api.GET("/appointments", { params: { query: { from, to, staffMemberId: staffId } } }));
+      if (!cancelled && result.ok) setAppointments({ key: rangeKey, list: result.data });
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // rangeKey gói đủ phụ thuộc (id + khoảng thời gian của các lần nghỉ sắp tới).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [staffId, rangeKey]);
+  const loaded = appointments && appointments.key === rangeKey ? appointments.list : [];
+  const conflictsOf = (t: TimeOff) => (Date.parse(t.toAt) > openedAt ? timeOffConflicts(t, loaded) : []);
+  const totalConflicts = new Set(sorted.flatMap((t) => conflictsOf(t).map((a) => a.id))).size;
   return (
     <section className={sectionCard}>
       <SectionHeader icon={CalendarOff} title="Nghỉ phép" description="Trong khoảng này không nhận lịch hẹn cho nhân viên." />
       {canEdit && (
-        <form noValidate onSubmit={(e) => void add(e)} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_auto] lg:items-end">
-          <Field id={`${p}-from`} label="Từ" error={problem?.fieldErrors.fromAt}>
-            <Input id={`${p}-from`} type="datetime-local" required value={from} onChange={(e) => setFrom(e.target.value)} aria-invalid={Boolean(problem?.fieldErrors.fromAt)} className="h-11 sm:h-9" />
+        <form noValidate onSubmit={(e) => void add(e)} className="grid gap-3 sm:grid-cols-2">
+          <Field id={`${p}-from`} label="Từ ngày" error={problem?.fieldErrors.fromAt}>
+            <DateInput id={`${p}-from`} required value={fromDate} onChange={(value) => changeFrom(value)} aria-invalid={Boolean(problem?.fieldErrors.fromAt)} className="h-11 sm:h-9" />
           </Field>
-          <Field id={`${p}-to`} label="Đến" error={problem?.fieldErrors.toAt}>
-            <Input id={`${p}-to`} type="datetime-local" required value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} aria-invalid={Boolean(problem?.fieldErrors.toAt)} className="h-11 sm:h-9" />
+          <Field id={`${p}-to`} label="Đến ngày" error={problem?.fieldErrors.toAt}>
+            <DateInput
+              id={`${p}-to`}
+              required
+              value={toDate}
+              min={fromDate || undefined}
+              onChange={(value) => setToDate(value)}
+              aria-invalid={Boolean(problem?.fieldErrors.toAt)}
+              className="h-11 sm:h-9"
+            />
           </Field>
+          {singleDay && (
+            <div className="flex flex-col gap-1.5 sm:col-span-2">
+              <span className="text-sm font-medium">Nghỉ</span>
+              <FilterPills label="Nghỉ cả ngày hay nửa ngày" variant="soft" value={part} options={leaveParts} onChange={setPart} className="sm:max-w-sm" />
+            </div>
+          )}
+          {range && (
+            <p className="rounded-xl bg-muted/60 px-3 py-2 text-sm sm:col-span-2">
+              Sẽ nghỉ: <span className="font-medium">{leaveLabel(range.fromAt, range.toAt)}</span>
+            </p>
+          )}
           <Field id={`${p}-reason`} label="Lý do" error={problem?.fieldErrors.reason}>
             <Input id={`${p}-reason`} maxLength={200} placeholder="Nghỉ ốm, việc gia đình" value={reason} onChange={(e) => setReason(e.target.value)} aria-invalid={Boolean(problem?.fieldErrors.reason)} className="h-11 sm:h-9" />
           </Field>
-          <Button type="submit" variant="outline" disabled={busy || !from || !to} className="h-11 sm:h-9">
+          <Button type="submit" variant="outline" disabled={busy || !range} className="h-11 self-end sm:h-9">
             <Plus aria-hidden />
             Thêm nghỉ phép
           </Button>
@@ -279,23 +335,48 @@ function TimeOffEditor({ staffId, timeOff, canEdit, onChanged }: { staffId: stri
           {error ?? (problem && problemMessage(problem))}
         </p>
       )}
+      {totalConflicts > 0 && (
+        <p role="status" className="flex items-start gap-2 rounded-xl border border-warning/30 bg-warning/[0.07] px-3 py-2.5 text-sm text-pretty">
+          <CircleAlert className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
+          <span>
+            Có <strong className="tabular">{totalConflicts}</strong> lịch hẹn đã đặt rơi vào thời gian nghỉ. Hệ thống không tự hủy — mở từng lịch để dời
+            sang người/ngày khác hoặc hủy và báo khách.
+          </span>
+        </p>
+      )}
       {sorted.length === 0 ? (
         <p className="rounded-xl border border-dashed px-4 py-4 text-center text-sm text-muted-foreground">Chưa có lịch nghỉ nào.</p>
       ) : (
         <ul className="flex flex-col divide-y overflow-hidden rounded-xl border bg-background">
           {sorted.map((t) => (
-            <li key={t.id} className="flex items-center gap-3 px-3 py-2 text-sm">
-              <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-warning/10 text-warning" aria-hidden>
-                <CalendarOff className="size-3.5" />
-              </span>
-              <span className="tabular font-medium">
-                {formatDateTime(t.fromAt)} → {formatDateTime(t.toAt)}
-              </span>
+            <li key={t.id} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-2 text-sm">
+              <IconTile icon={CalendarOff} size="sm" className="size-7" />
+              <span className="tabular font-medium">{leaveLabel(t.fromAt, t.toAt)}</span>
               <span className="min-w-0 flex-1 truncate text-muted-foreground">{t.reason}</span>
               {canEdit && (
                 <Button type="button" variant="ghost" size="icon-sm" className="size-11 sm:size-8" aria-label="Bỏ lịch nghỉ" disabled={busy} onClick={() => void remove(t.id)}>
                   <Trash2 />
                 </Button>
+              )}
+              {conflictsOf(t).length > 0 && (
+                <ul className="flex basis-full flex-col gap-1 pl-10" aria-label="Lịch hẹn trùng thời gian nghỉ">
+                  {conflictsOf(t).map((a) => (
+                    <li key={a.id} className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
+                      <span className="rounded-md bg-warning/15 px-1.5 py-0.5 font-medium text-warning">Trùng lịch</span>
+                      <span className="tabular font-medium">{formatDateTime(a.startAt)}</span>
+                      <span className="min-w-0 truncate text-muted-foreground">
+                        {a.contactName}
+                        {a.items.length > 0 && ` · ${a.items.map((i) => i.name).join(", ")}`}
+                      </span>
+                      <Link
+                        href={`/appointments?date=${new Date(a.startAt).toLocaleDateString("en-CA")}`}
+                        className="ml-auto inline-flex min-h-8 items-center font-medium text-primary underline-offset-4 hover:underline"
+                      >
+                        Mở lịch hẹn
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
               )}
             </li>
           ))}

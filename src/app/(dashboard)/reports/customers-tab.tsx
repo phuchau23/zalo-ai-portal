@@ -12,7 +12,7 @@ import { api } from "@/lib/api/client";
 import { previousRange, rangeLabel } from "@/lib/reports";
 import { useApiQuery } from "@/lib/use-api-data";
 import { cn } from "@/lib/utils";
-import { count, money, moneyShort, percentText, ratio } from "./report-format";
+import { count, money, percentText, ratio } from "./report-format";
 import type { ReportTabProps } from "./reports-page";
 
 /** Khách hàng: bao nhiêu khách đến, mới hay quay lại, giữ chân được bao nhiêu %, ai tiêu nhiều nhất. Mọi chi nhánh. */
@@ -23,7 +23,7 @@ export function CustomersTab({ params, canMoney }: ReportTabProps) {
   const returningShare = c ? ratio(c.returningCustomers, c.activeCustomers) : null;
 
   return (
-    <div className={cn("flex flex-col gap-4 transition-opacity", report.stale && "opacity-70")}>
+    <div className={cn("flex flex-col gap-4", report.stale && "glass-stale")}>
       {report.problem && <ErrorState problem={report.problem} onRetry={report.reload} />}
       {params.branchId && <p className="text-sm text-muted-foreground">Báo cáo khách tính cho mọi chi nhánh.</p>}
 
@@ -32,7 +32,7 @@ export function CustomersTab({ params, canMoney }: ReportTabProps) {
         <StatCard tint="peach" icon={UserPlus} tone="ai" label="Khách mới" value={c?.newCustomers ?? 0} format={count} hint="Lần đầu đến trong khoảng này" />
         <StatCard tint="sage" icon={Repeat} tone="success" label="Khách quay lại" value={c?.returningCustomers ?? 0} format={count} hint={returningShare === null ? undefined : `${percentText(returningShare)} số khách đến`} />
         {canMoney ? (
-          <StatCard tint="sky" icon={Wallet} tone="warning" label="Chi tiêu trung bình" value={c?.averageSpend ?? 0} format={moneyShort} title={c ? money(c.averageSpend) : undefined} hint="Mỗi khách có trả tiền" />
+          <StatCard tint="sky" icon={Wallet} tone="warning" label="Chi tiêu trung bình" value={c?.averageSpend ?? 0} format={money} hint="Mỗi khách có trả tiền" />
         ) : (
           <StatCard icon={HeartHandshake} label="Giữ chân khách" value={c?.retentionPercent ?? 0} format={percentText} hint="Khách kỳ trước quay lại kỳ này" />
         )}
@@ -79,7 +79,7 @@ export function CustomersTab({ params, canMoney }: ReportTabProps) {
                 note: `${count(t.count)} hóa đơn`,
                 href: t.id ? `/customers/${t.id}` : undefined,
               }))}
-              format={canMoney ? moneyShort : (n) => `${n} lần`}
+              format={canMoney ? money : (n) => `${n} lần`}
             />
           )}
         </ChartCard>

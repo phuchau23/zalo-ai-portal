@@ -5,20 +5,22 @@ import { motion } from "motion/react";
 import { CalendarCheck, ChevronRight, CircleAlert, KeyRound, Lock, Plus, Store, UserRound, UserRoundCheck, UserRoundPlus, UserRoundX, Users } from "lucide-react";
 import { IconTile } from "@/components/common/icon-tile";
 import { FilterPills } from "@/components/common/filter-pills";
+import { useEntrance } from "@/components/common/glass";
 import { PageHeader } from "@/components/common/page-header";
 import { PersonAvatar } from "@/components/common/person-avatar";
 import { EmptyState, ErrorState, LoadingRows } from "@/components/common/states";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { WideDialogBody, WideDialogContent, WideDialogHeader } from "@/components/common/wide-dialog";
+import { Dialog, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useSession } from "@/components/session/session-provider";
 import { call } from "@/lib/api/call";
 import { api, type Branch, type StaffMember, type TeamMember } from "@/lib/api/client";
 import { problemMessage, type ApiProblem } from "@/lib/api/problem";
 import { branchName, hasPermission, staffStatusLabels, statusOf } from "@/lib/crm";
-import { fadeUp, stagger } from "@/lib/motion";
+import { stagger } from "@/lib/motion";
 import { useApiData } from "@/lib/use-api-data";
 import { cn } from "@/lib/utils";
 import { StaffDetail } from "./staff-detail";
@@ -27,8 +29,38 @@ import { StaffTabs } from "./staff-tabs";
 
 const ALL = "__all__";
 
+/*
+ * Hộp thoại ngang (chủ dự án yêu cầu 2026-11-29: hộp dọc phải cuộn → xấu). StaffDetail / StaffForm dùng chung ở chỗ khác nên không sửa
+ * bên trong; bố cục hộp được đặt từ ngoài bằng bộ chọn con:
+ *
+ * Hồ sơ nhân viên: từ màn xl, 4 thẻ (Thông tin · Dịch vụ làm được · Ca cố định · Nghỉ phép) chia 2 cột kiểu báo (CSS columns) để mỗi cột
+ * cao theo nội dung của nó → cột trái Thông tin + Dịch vụ, cột phải Ca cố định + Nghỉ phép. Chỉ áp cho khối có <section> (không đụng
+ * khung đang tải). Ô "Từ/Đến" của nghỉ phép (form.grid duy nhất) chia 2×2 vì nửa hộp không đủ chỗ cho 3 ô ngày giờ + nút trên một hàng.
+ * Ô trong lưới được co (min-w-0): ô chọn có chữ dài không xuống dòng (tài khoản "tên · email") từng nong cột lưới → tràn ngang trên điện thoại.
+ */
+const staffDetailColumns = cn(
+  "xl:[&>div:has(>section)]:block xl:[&>div:has(>section)]:columns-2 xl:[&>div:has(>section)]:gap-x-6",
+  "xl:[&>div>section]:mb-4 xl:[&>div>section]:break-inside-avoid",
+  "xl:[&_form.grid]:grid-cols-2",
+  "[&_.grid>*]:min-w-0",
+);
+
+/*
+ * Thêm nhân viên: biến <form> của StaffForm thành thân + chân hộp như WideDialogBody/WideDialogFooter — ô nhập cuộn được (điện thoại),
+ * hàng nút cuối form thành chân hộp đứng yên, nút chính bên phải. Máy tính: ô nhập 3 cột.
+ */
+const staffFormAsDialog = cn(
+  "flex min-h-0 flex-1 flex-col",
+  "[&>form]:min-h-0 [&>form]:flex-1 [&>form]:gap-0",
+  "[&>form>p]:px-5 [&>form>p]:pt-4",
+  "[&>form>.grid]:min-h-0 [&>form>.grid]:flex-1 [&>form>.grid]:content-start [&>form>.grid]:overflow-y-auto [&>form>.grid]:px-5 [&>form>.grid]:py-4 lg:[&>form>.grid]:grid-cols-3 [&>form>.grid>*]:min-w-0",
+  "[&>form>div:last-child]:shrink-0 [&>form>div:last-child]:flex-row-reverse [&>form>div:last-child]:justify-start [&>form>div:last-child]:gap-2 [&>form>div:last-child]:border-t [&>form>div:last-child]:bg-muted/30 [&>form>div:last-child]:px-5 [&>form>div:last-child]:py-3 [&>form>div:last-child]:pb-[max(0.75rem,env(safe-area-inset-bottom))]",
+  "max-sm:[&>form>div:last-child>button]:flex-1",
+);
+
 /** Nhân viên & ca làm. Ai cũng xem được; sửa cần quyền "Quản lý nhân viên & ca làm". */
 export function StaffPage() {
+  const entrance = useEntrance();
   const { me } = useSession();
   const canEdit = hasPermission(me.currentTenant, "manage_staff");
   const isOwner = me.currentTenant?.role === "owner";
@@ -149,7 +181,18 @@ export function StaffPage() {
       ) : !staff.data ? (
         <LoadingRows rows={3} columns={3} label="Đang tải nhân viên" />
       ) : staff.data.length === 0 ? (
-        <EmptyState icon={Users} title="Chưa có nhân viên" description="Thêm nhân viên, chọn dịch vụ họ làm được và ca cố định để xếp lịch hẹn.">
+        <EmptyState
+          icon={Users}
+          title="Chưa có hồ sơ nhân viên"
+          description={
+            <>
+              Hồ sơ là người làm dịch vụ: làm được dịch vụ nào, ca mấy giờ{me.features.commissions && ", hoa hồng"}
+              {me.features.attendance && ", chấm công"}. Khác với tài khoản đăng nhập ở{" "}
+              <strong className="font-medium text-foreground">Cài đặt → Tài khoản & phân quyền</strong> — thêm hồ sơ rồi gắn tài khoản vào ô
+              “Tài khoản đăng nhập”.
+            </>
+          }
+        >
           {canEdit && branchList.length > 0 && (
             <Button onClick={() => setAdding(true)} className="h-11 sm:h-9">
               <Plus aria-hidden />
@@ -177,7 +220,7 @@ export function StaffPage() {
             const active = s.status === "active";
             const showBranch = branchList.length > 1 || !s.branchId;
             return (
-              <motion.li key={s.id} variants={fadeUp} className={cn("surface lift group flex flex-col overflow-hidden rounded-2xl", !active && "opacity-75")}>
+              <motion.li key={s.id} variants={entrance} className={cn("surface lift group flex flex-col overflow-hidden rounded-2xl", !active && "opacity-75")}>
                 {/* Dải màu riêng của nhân viên do BE lưu (#rrggbb) — màu nhận ra trên lịch, không phải màu giao diện. */}
                 <span className="h-1.5 w-full shrink-0" style={{ backgroundColor: s.color }} aria-hidden />
                 <button
@@ -249,55 +292,59 @@ export function StaffPage() {
 
       {openStaff && (
         <Dialog open onOpenChange={(o) => !o && setOpen(null)}>
-          <DialogContent className="max-h-[calc(100svh-2rem)] gap-0 overflow-y-auto p-0 sm:max-w-3xl">
-            <div className="relative overflow-hidden border-b px-5 pt-6 pb-5 sm:px-6">
-              <div aria-hidden className="absolute inset-x-0 top-0 h-full bg-primary/[0.07]" />
-              <DialogHeader className="relative flex-row items-center gap-4 text-left">
+          {/* Mỗi thẻ trong hồ sơ tự có nút lưu riêng nên hộp không có chân. */}
+          <WideDialogContent size="full">
+            <WideDialogHeader className="bg-primary/[0.07]">
+              <div className="flex items-center gap-4">
                 <PersonAvatar name={openStaff.displayName} size="xl" />
                 <div className="flex min-w-0 flex-col gap-1">
-                  <DialogTitle className="text-lg">{openStaff.displayName}</DialogTitle>
+                  <DialogTitle className="text-lg font-semibold">{openStaff.displayName}</DialogTitle>
                   <DialogDescription>
                     {[openStaff.title, branchName(branchList, openStaff.branchId), statusOf(staffStatusLabels, openStaff.status).label].filter(Boolean).join(" · ")}
                   </DialogDescription>
                 </div>
-              </DialogHeader>
-            </div>
-            <div className="px-5 py-5 sm:px-6">
+              </div>
+            </WideDialogHeader>
+            <WideDialogBody className={staffDetailColumns}>
               <StaffDetail staff={openStaff} branches={branchList} team={team.data ?? null} services={services.data ?? []} canEdit={canEdit} onChanged={staff.reload} />
-            </div>
-          </DialogContent>
+            </WideDialogBody>
+          </WideDialogContent>
         </Dialog>
       )}
 
       {adding && (
         <Dialog open onOpenChange={(o) => !o && setAdding(false)}>
-          <DialogContent className="max-h-[calc(100svh-2rem)] overflow-y-auto sm:max-w-xl">
-            <DialogHeader className="flex-row items-center gap-3 text-left">
-              <IconTile icon={UserRoundPlus} variant="solid" size="md" />
-              <div className="flex min-w-0 flex-col gap-1">
-                <DialogTitle>Thêm nhân viên</DialogTitle>
-                <DialogDescription>Sau khi thêm, hồ sơ mở ra để chọn dịch vụ làm được và ca cố định.</DialogDescription>
+          <WideDialogContent size="lg">
+            <WideDialogHeader>
+              <div className="flex items-center gap-3">
+                <IconTile icon={UserRoundPlus} variant="solid" size="md" />
+                <div className="flex min-w-0 flex-col gap-1">
+                  <DialogTitle className="text-lg font-semibold">Thêm nhân viên</DialogTitle>
+                  <DialogDescription className="text-pretty">Sau khi thêm, hồ sơ mở ra để chọn dịch vụ làm được và ca cố định.</DialogDescription>
+                </div>
               </div>
-            </DialogHeader>
-            <StaffForm
-              idPrefix="s-new"
-              initial={null}
-              phone={null}
-              branches={branchList}
-              team={team.data ?? null}
-              canEdit
-              submitLabel="Thêm"
-              onCancel={() => setAdding(false)}
-              onSubmit={async (body) => {
-                const result = await call(() => api.POST("/staff", { body }));
-                if (!result.ok) return result.problem;
-                setAdding(false);
-                staff.reload();
-                setOpen(result.data.id);
-                return null;
-              }}
-            />
-          </DialogContent>
+            </WideDialogHeader>
+            <div className={staffFormAsDialog}>
+              <StaffForm
+                idPrefix="s-new"
+                initial={null}
+                phone={null}
+                branches={branchList}
+                team={team.data ?? null}
+                canEdit
+                submitLabel="Thêm"
+                onCancel={() => setAdding(false)}
+                onSubmit={async (body) => {
+                  const result = await call(() => api.POST("/staff", { body }));
+                  if (!result.ok) return result.problem;
+                  setAdding(false);
+                  staff.reload();
+                  setOpen(result.data.id);
+                  return null;
+                }}
+              />
+            </div>
+          </WideDialogContent>
         </Dialog>
       )}
     </div>

@@ -1,13 +1,33 @@
 import { describe, expect, it } from "vitest";
-import { avgCostAfter, countDelta, countStatusOf, isLow, movementKindOf, purchaseStatusOf, purchaseTotal, signedQuantity } from "./inventory";
+import {
+  avgCostAfter,
+  countDelta,
+  countStatusOf,
+  isLow,
+  movementKindOf,
+  movementNoteOf,
+  purchaseStatusOf,
+  purchaseTotal,
+  signedQuantity,
+} from "./inventory";
 
 describe("labels", () => {
   it("maps movement kinds and statuses", () => {
     expect(movementKindOf("transfer_out").label).toBe("Chuyển đi");
     expect(movementKindOf("consume").label).toBe("Tiêu hao");
-    expect(movementKindOf("x")).toEqual({ label: "x", variant: "outline" });
+    expect(movementKindOf("x")).toEqual({ label: "Khác", variant: "outline" }); // không lộ mã nội bộ
     expect(purchaseStatusOf("received").variant).toBe("success");
     expect(countStatusOf("applied").label).toBe("Đã áp dụng");
+  });
+
+  it("writes the movement source in Vietnamese, never the internal code", () => {
+    expect(movementNoteOf({ refType: "purchase_order" })).toBe("Phiếu nhập hàng");
+    expect(movementNoteOf({ refType: "invoice" })).toBe("Hóa đơn bán hàng");
+    expect(movementNoteOf({ refType: "invoice_void" })).toBe("Hủy hóa đơn, trả lại kho");
+    expect(movementNoteOf({ refType: "transfer" })).toBe("Chuyển kho giữa chi nhánh");
+    expect(movementNoteOf({ refType: "something_new" })).toBe("Khác");
+    expect(movementNoteOf({ note: "Vỡ 2 chai", refType: "manual" })).toBe("Vỡ 2 chai"); // ghi chú người nhập ưu tiên
+    expect(movementNoteOf({ note: null, refType: null })).toBe("");
   });
 });
 

@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { motion } from "motion/react";
 import { Bot, Check, CircleAlert, Copy, FileSpreadsheet, Lock, ShieldCheck } from "lucide-react";
+import { useEntrance } from "@/components/common/glass";
 import { IconTile } from "@/components/common/icon-tile";
 import { SectionHeader } from "@/components/common/page-header";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -14,7 +15,7 @@ import { call } from "@/lib/api/call";
 import { api, type KnowledgeImport } from "@/lib/api/client";
 import { problemMessage, type ApiProblem } from "@/lib/api/problem";
 import { uploadFile } from "@/lib/api/upload";
-import { fadeUp, stagger } from "@/lib/motion";
+import { stagger } from "@/lib/motion";
 import { useApiData } from "@/lib/use-api-data";
 import { DownloadButtons } from "./download-buttons";
 import { DropZone } from "./drop-zone";
@@ -27,6 +28,7 @@ const steps = [
 ];
 
 export function ImportTab({ canEdit }: { canEdit: boolean }) {
+  const entrance = useEntrance();
   const router = useRouter();
   const [uploading, setUploading] = useState(false);
   const [problem, setProblem] = useState<ApiProblem | null>(null);
@@ -55,7 +57,7 @@ export function ImportTab({ canEdit }: { canEdit: boolean }) {
           className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
         >
           {steps.map((step, i) => (
-            <motion.li key={step.title} variants={fadeUp} className="surface relative flex gap-3 p-4">
+            <motion.li key={step.title} variants={entrance} className="surface relative flex gap-3 p-4">
               <span
                 className="tabular flex size-8 shrink-0 items-center justify-center rounded-full bg-active-gradient text-sm font-bold text-white shadow-glow"
                 aria-hidden

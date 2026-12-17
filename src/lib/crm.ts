@@ -18,6 +18,25 @@ export const permissionLabels: Record<string, { label: string; hint: string }> =
   view_reports: { label: "Xem báo cáo", hint: "Xem thống kê doanh thu, lịch hẹn, khách." },
 };
 
+/** Nhóm quyền cho hộp phân quyền (3 cột trên máy tính). Mã lạ BE thêm sau rơi vào nhóm "Khác". */
+export const permissionGroups: { id: string; label: string; codes: string[] }[] = [
+  { id: "view", label: "Xem & báo cáo", codes: ["view_reports", "view_company_revenue", "view_all_branches", "export_data"] },
+  { id: "manage", label: "Quản lý", codes: ["manage_catalog", "manage_staff", "manage_branches", "manage_inventory"] },
+  { id: "money", label: "Tiền & dữ liệu khách", codes: ["apply_discount_over_limit", "void_invoice", "refund", "delete_customer"] },
+];
+
+/** Quyền đụng tới tiền hoặc dữ liệu khách — hiện nhãn “Nhạy cảm” để chủ cân nhắc trước khi cấp. */
+export const sensitivePermissions: ReadonlySet<string> = new Set(["apply_discount_over_limit", "void_invoice", "refund", "delete_customer", "export_data"]);
+
+/** Chia danh sách mã quyền (từ BE) theo nhóm, giữ thứ tự nhóm; bỏ nhóm rỗng; mã không thuộc nhóm nào → nhóm "Khác". */
+export function groupPermissions(all: string[]): { id: string; label: string; codes: string[] }[] {
+  const known = new Set(permissionGroups.flatMap((g) => g.codes));
+  const groups = permissionGroups.map((g) => ({ ...g, codes: g.codes.filter((c) => all.includes(c)) }));
+  const other = all.filter((c) => !known.has(c));
+  if (other.length > 0) groups.push({ id: "other", label: "Khác", codes: other });
+  return groups.filter((g) => g.codes.length > 0);
+}
+
 export function permissionLabel(code: string): string {
   return permissionLabels[code]?.label ?? code;
 }
@@ -107,20 +126,35 @@ function startOf(row: { dayOfWeek: number }): string {
   return r.openTime ?? r.startTime ?? r.start ?? "";
 }
 
-/** Lỗi đầu tiên trong danh sách khung giờ (theo ngày): sai định dạng, mở ≥ đóng, hoặc chồng nhau. null = hợp lệ. */
-export function validateWindows(rows: DayWindow[]): string | null {
+/**
+ * Lỗi đầu tiên trong danh sách khung giờ (theo ngày): sai định dạng, mở ≥ đóng, hoặc chồng nhau — kèm các khung gây lỗi để giao diện
+ * tô đỏ đúng ô. null = hợp lệ. Câu báo ghi giờ dạng 24 giờ vì ô giờ của trình duyệt hay hiện AM/PM: "12:00 AM" là 0 giờ đêm, người
+ * dùng dễ chọn nhầm khi muốn 12 giờ trưa ("12:00 PM").
+ */
+export function findWindowProblem<T extends DayWindow>(rows: T[]): { message: string; rows: T[] } | null {
+  const day = (d: number) => dayLongNames[d] ?? "?";
   for (const row of rows) {
-    if (!isHHmm(row.start) || !isHHmm(row.end)) return `${dayNames[row.dayOfWeek] ?? "?"}: giờ phải theo dạng HH:mm.`;
-    if (!isValidWindow(row.start, row.end)) return `${dayNames[row.dayOfWeek] ?? "?"}: giờ bắt đầu phải trước giờ kết thúc.`;
+    if (!isHHmm(row.start) || !isHHmm(row.end)) return { message: `${day(row.dayOfWeek)}: giờ phải theo dạng HH:mm.`, rows: [row] };
+    if (!isValidWindow(row.start, row.end)) {
+      const midnight = row.end === "00:00" || row.start === "00:00";
+      const hint = midnight ? " “12:00 AM” là 0 giờ đêm — 12 giờ trưa là “12:00 PM”." : " Kiểm tra lại AM/PM.";
+      return { message: `${day(row.dayOfWeek)}, khung ${row.start}–${row.end}: giờ kết thúc phải sau giờ bắt đầu.${hint}`, rows: [row] };
+    }
   }
   const byDay = groupHoursByDay(rows);
   for (const d of dayOrder) {
     const list = byDay[d];
     for (let i = 1; i < list.length; i++) {
-      if (windowsOverlap(list[i - 1], list[i])) return `${dayNames[d]}: các khung giờ chồng lên nhau.`;
+      const [a, b] = [list[i - 1], list[i]];
+      if (windowsOverlap(a, b)) return { message: `${day(d)}: khung ${a.start}–${a.end} và ${b.start}–${b.end} chồng lên nhau.`, rows: [a, b] };
     }
   }
   return null;
+}
+
+/** Như `findWindowProblem` nhưng chỉ lấy câu báo. */
+export function validateWindows(rows: DayWindow[]): string | null {
+  return findWindowProblem(rows)?.message ?? null;
 }
 
 /** "60 phút", "5 buổi · 90 phút/buổi" … theo loại mục. */
@@ -188,8 +222,43 @@ export function localToIso(value: string): string | null {
   return Number.isNaN(date.getTime()) ? null : date.toISOString();
 }
 
+/**
+ * Ô chỉ chọn ngày ("yyyy-MM-dd", giờ trình duyệt) → ISO: `start` = 0h đầu ngày, `end` = 23:59:59 cuối ngày (hạn dùng "đến hết ngày").
+ * Dùng cho hạn voucher, hạn gói — chỉ cần ngày, không bắt chọn giờ phút (chủ dự án 2026-12-01). Sai / trống → null.
+ */
+export function dateToIso(value: string, edge: "start" | "end"): string | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+  const [y, m, d] = value.split("-").map(Number);
+  const date = edge === "start" ? new Date(y, m - 1, d) : new Date(y, m - 1, d, 23, 59, 59);
+  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+}
+
+/** ISO → "yyyy-MM-dd" theo giờ trình duyệt (giá trị cho ô chọn ngày). Trống / sai → "". */
+export function isoToDateInput(iso: string | null | undefined): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
 /** Tên chi nhánh theo id; không có → "Mọi chi nhánh" (null) hoặc "(không rõ)". */
 export function branchName(branches: { id: string; name: string }[] | undefined, id: string | null | undefined): string {
   if (!id) return "Mọi chi nhánh";
   return branches?.find((b) => b.id === id)?.name ?? "(không rõ)";
+}
+
+/**
+ * Lịch hẹn còn hiệu lực rơi vào một khoảng nghỉ phép (hệ thống không tự hủy — chủ DN dời hoặc hủy). Bỏ lịch đã hủy / không đến / xong.
+ * Trùng = bắt đầu trước khi hết nghỉ và kết thúc sau khi bắt đầu nghỉ.
+ */
+export function timeOffConflicts<T extends { startAt: string; endAt: string; status: string }>(
+  timeOff: { fromAt: string; toAt: string },
+  appointments: readonly T[],
+): T[] {
+  const from = Date.parse(timeOff.fromAt);
+  const to = Date.parse(timeOff.toAt);
+  return appointments
+    .filter((a) => !["cancelled", "no_show", "done"].includes(a.status) && Date.parse(a.startAt) < to && Date.parse(a.endAt) > from)
+    .sort((a, b) => a.startAt.localeCompare(b.startAt));
 }

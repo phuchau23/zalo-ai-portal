@@ -5,7 +5,7 @@ import { motion } from "motion/react";
 import type { LucideIcon } from "lucide-react";
 import { spring } from "@/lib/motion";
 import { cn } from "@/lib/utils";
-import type { Tone } from "./icon-tile";
+import { IconTile, type Tone } from "./icon-tile";
 
 export type FilterOption<T extends string> = {
   value: T;
@@ -18,22 +18,13 @@ export type FilterOption<T extends string> = {
   tone?: Tone;
 };
 
-/** Ô biểu tượng nhỏ trong danh sách lọc, nền nhạt theo màu. */
-const toneTile: Record<Tone, string> = {
-  primary: "bg-primary/10 text-primary",
-  ai: "bg-ai-soft text-ai",
-  success: "bg-success/10 text-success",
-  warning: "bg-warning/12 text-warning",
-  destructive: "bg-destructive/10 text-destructive",
-  muted: "bg-muted text-muted-foreground",
-};
-
 /**
  * Nhóm nút lọc (chọn một): nền "đang chọn" trượt sang nút mới. Mỗi nút là <button aria-pressed>.
  * - `card`: hàng viên trên nền trang (thẻ trắng có viền), viên dải màu xanh.
  * - `soft`: hàng viên trong một thẻ khác (rãnh xám, viên trắng) — ví dụ cột danh sách Hộp thư.
  * - `list`: dùng trong cột bộ lọc của `FilterLayout`: từ màn lg xếp dọc thành danh sách (ô biểu tượng màu bên trái, số đếm bên
- *   phải, mục đang chọn nền xanh nhạt + vạch trái giống thanh bên); màn hẹp là hàng cuộn ngang.
+ *   phải, mục đang chọn nền xanh nhạt + vạch trái giống thanh bên); màn hẹp là hàng cuộn ngang. Tên dài thì xuống dòng (màn lg),
+ *   số đếm luôn nằm trong mục — cột bộ lọc hẹp cố định nên không được để chữ đẩy số ra ngoài.
  */
 export function FilterPills<T extends string>({
   label,
@@ -139,7 +130,7 @@ function FilterList<T extends string>({
             aria-pressed={active}
             onClick={() => onChange(option.value)}
             className={cn(
-              "group relative flex h-10 shrink-0 cursor-pointer items-center gap-2.5 rounded-xl border border-border/70 px-2.5 text-sm whitespace-nowrap transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none lg:w-full lg:border-transparent pointer-coarse:h-11",
+              "group relative flex h-10 shrink-0 cursor-pointer items-center gap-2.5 rounded-xl border border-border/70 px-2.5 text-sm whitespace-nowrap transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none lg:h-auto lg:min-h-10 lg:w-full lg:border-transparent lg:py-1.5 lg:whitespace-normal max-lg:pointer-coarse:h-11 lg:pointer-coarse:min-h-11",
               active ? "font-semibold text-primary" : "font-medium text-foreground/80 hover:bg-muted/70 hover:text-foreground",
             )}
           >
@@ -154,21 +145,13 @@ function FilterList<T extends string>({
               </motion.span>
             )}
             {Icon && (
-              <span
-                className={cn(
-                  "relative flex size-6 shrink-0 items-center justify-center rounded-lg transition-transform duration-200 group-hover:scale-105 motion-reduce:transition-none [&_svg]:size-3.5",
-                  toneTile[option.tone ?? "primary"],
-                )}
-                aria-hidden
-              >
-                <Icon />
-              </span>
+              <IconTile icon={Icon} tone={option.tone ?? "primary"} size="sm" className="size-7 transition-transform duration-200 group-hover:scale-105 motion-reduce:transition-none" />
             )}
-            <span className={cn("relative lg:flex-1 lg:text-left", empty && !active && "text-muted-foreground")}>{option.label}</span>
+            <span className={cn("relative leading-snug lg:min-w-0 lg:flex-1 lg:text-left lg:text-pretty", empty && !active && "text-muted-foreground")}>{option.label}</span>
             {option.count !== undefined && (
               <span
                 className={cn(
-                  "tabular relative inline-flex h-5 min-w-6 items-center justify-center rounded-md px-1.5 text-[11px] font-semibold transition-colors",
+                  "tabular relative inline-flex h-5 min-w-6 shrink-0 items-center justify-center rounded-md px-1.5 text-[11px] font-semibold transition-colors",
                   active
                     ? "bg-primary text-primary-foreground"
                     : hot

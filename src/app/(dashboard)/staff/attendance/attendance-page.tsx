@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { motion } from "motion/react";
 import { CalendarClock, Clock4, Pencil, UserRoundCheck, UsersRound } from "lucide-react";
+import { useEntrance } from "@/components/common/glass";
 import { PageHeader } from "@/components/common/page-header";
 import { PeriodPicker } from "@/components/common/period-picker";
 import { PersonAvatar } from "@/components/common/person-avatar";
@@ -18,7 +19,7 @@ import { call } from "@/lib/api/call";
 import { api, type Schemas } from "@/lib/api/client";
 import { defaultTimeZone, formatDayLong, formatTime, toLocalInput } from "@/lib/appointments";
 import { branchName, hasPermission } from "@/lib/crm";
-import { fadeUp, stagger } from "@/lib/motion";
+import { stagger } from "@/lib/motion";
 import { durationLabel, minutesBetween, presetRange, rangeFromQuery, rangeLabel, shiftDays, type DateRange } from "@/lib/reports";
 import { useApiData, useApiQuery, useNow } from "@/lib/use-api-data";
 import { cn } from "@/lib/utils";
@@ -43,6 +44,7 @@ const sourceLabel: Record<string, { label: string; className: string }> = {
  * tổng giờ từng người và sửa giờ khi quên chấm. Nhân viên thường chỉ thấy bản ghi của chính mình.
  */
 export function AttendancePage() {
+  const entrance = useEntrance();
   const { me } = useSession();
   const tenant = me.currentTenant;
   const isManager = hasPermission(tenant, "manage_staff");
@@ -212,7 +214,7 @@ export function AttendancePage() {
             records.stale && "opacity-70",
           )}
         >
-          <motion.section variants={fadeUp} aria-label="Nhật ký chấm công" className="surface min-w-0 overflow-hidden rounded-2xl">
+          <motion.section variants={entrance} aria-label="Nhật ký chấm công" className="surface min-w-0 overflow-hidden rounded-2xl">
             <div className="grid gap-3 border-b p-4 sm:grid-cols-3 sm:p-5">
               <StatCard
                 icon={Clock4}
@@ -314,7 +316,7 @@ export function AttendancePage() {
           </motion.section>
 
           {seesTeam && perStaff.length > 1 && (
-            <motion.section variants={fadeUp} aria-labelledby="hours-title" className="surface flex flex-col gap-3 rounded-2xl p-5 xl:sticky xl:top-6">
+            <motion.section variants={entrance} aria-labelledby="hours-title" className="surface flex flex-col gap-3 rounded-2xl p-5 xl:sticky xl:top-6">
               <div>
                 <h2 id="hours-title" className="text-[15px] font-semibold tracking-tight">
                   Giờ làm theo người

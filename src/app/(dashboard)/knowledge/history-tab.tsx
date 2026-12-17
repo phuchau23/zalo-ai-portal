@@ -3,12 +3,13 @@
 import Link from "next/link";
 import { motion } from "motion/react";
 import { ChevronRight, CircleCheck, CircleX, Clock3, History, type LucideIcon } from "lucide-react";
+import { useEntrance } from "@/components/common/glass";
 import { EmptyState, ErrorState, LoadingRows } from "@/components/common/states";
 import { Badge } from "@/components/ui/badge";
 import { call } from "@/lib/api/call";
 import { api, type Schemas } from "@/lib/api/client";
 import { formatDateTime } from "@/lib/format";
-import { fadeUp, stagger } from "@/lib/motion";
+import { stagger } from "@/lib/motion";
 import { useApiData } from "@/lib/use-api-data";
 import { cn } from "@/lib/utils";
 
@@ -51,6 +52,7 @@ export function ChangeCounts({ summary, className }: { summary: Summary; classNa
 }
 
 export function HistoryTab() {
+  const entrance = useEntrance();
   const { data, problem, loading, reload } = useApiData(() => call(() => api.GET("/knowledge/imports")));
 
   if (problem && !data) return <ErrorState problem={problem} onRetry={reload} />;
@@ -72,7 +74,7 @@ export function HistoryTab() {
         const dot = statusDot[i.status] ?? statusDot.discarded;
         const DotIcon = dot.icon;
         return (
-          <motion.li key={i.id} variants={fadeUp} className="relative flex gap-3 sm:gap-4">
+          <motion.li key={i.id} variants={entrance} className="relative flex gap-3 sm:gap-4">
             <span className={cn("relative z-10 mt-4 flex size-10 shrink-0 items-center justify-center rounded-full ring-4 ring-canvas", dot.className)} aria-hidden>
               <DotIcon className="size-4.5" />
             </span>

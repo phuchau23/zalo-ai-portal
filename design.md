@@ -31,7 +31,7 @@ Khung app: thanh bên trắng cố định + vùng làm việc phẳng; tiêu đ
 | `--foreground` = `--primary` (mực than) | `oklch(20% 0.016 262)` | chữ chính, **nút chính**, tab/viên/mục menu đang chọn |
 | `--lime` (xanh chanh — chữ ký) | `oklch(91.5% 0.195 122)` + chữ `--lime-foreground` | logo, ô số liệu chính, vùng biểu đồ doanh thu, biểu tượng mục menu đang mở, số đếm trên menu |
 | `--tint-sky/peach/sage/butter` | pastel L≈93% | tô khối các ô số liệu theo nhóm (chữ vẫn màu mực) |
-| `--zalo` (xanh Zalo #0068FF) | `oklch(56.7% 0.239 260.5)` + chữ trắng; nhạt `--zalo-soft` | **chỉ** thứ liên quan Zalo: nút "Kết nối Zalo OA" (`<Button variant="zalo">`), ô biểu tượng OA, nhãn kênh Zalo |
+| `--zalo` (xanh Zalo #0068FF) | `oklch(56.7% 0.239 260.5)` + chữ trắng; nhạt `--zalo-soft` | **chỉ** thứ liên quan Zalo: nút "Kết nối Zalo OA" (`<Button variant="zalo">`), ô biểu tượng OA, nhãn kênh Zalo, nút "Nhắn Zalo" cho Remi (`RemiZaloContact`, số ở `src/lib/support.ts`: màn doanh nghiệp tạm khóa, băng hết hạn, băng hết hạn mức) |
 | `--ink` · `--ink-raised` · `--ink-foreground` · `--ink-muted` | mực `oklch(20% …)` (tối: 25%) | **thẻ mực** (xem dưới) — luôn tối ở cả hai chế độ |
 | `--ai` (chàm) | `oklch(47% 0.14 265)` | việc trợ lý làm (nhãn "Bot chốt"...) |
 | `--ring` | `oklch(47% 0.14 262)` | vòng focus (luôn thấy rõ trên nền sáng/chanh) |

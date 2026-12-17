@@ -26,6 +26,11 @@ export function useSession(): SessionValue {
   return value;
 }
 
+/** Như `useSession` nhưng trả null khi nằm ngoài <SessionProvider> (thành phần dùng chung cả trang chưa đăng nhập). */
+export function useOptionalSession(): SessionValue | null {
+  return useContext(SessionContext);
+}
+
 /**
  * Lấy thông tin đăng nhập từ BE (/auth/me). BE trả 401 (cookie hết hạn/bị thu hồi) → về trang đăng nhập.
  * Quyền thật luôn do BE kiểm ở từng API; phần này chỉ để hiển thị.

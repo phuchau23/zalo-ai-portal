@@ -13,9 +13,10 @@ import { cn } from "@/lib/utils";
 import { ConversationList } from "./conversation-list";
 import { ConversationView } from "./conversation-view";
 import { documentTitle, type InboxFilter } from "./inbox-utils";
+import { IconTile } from "@/components/common/icon-tile";
 
-/** Dự phòng khi kết nối realtime rớt (proxy, mạng): tải lại danh sách định kỳ. */
-const fallbackPollMs = 20_000;
+/** Dự phòng khi kết nối realtime rớt quá lâu (proxy, mạng): tải lại định kỳ. Nối lại được thì RealtimeProvider tự tải lại ngay. */
+const fallbackPollMs = 60_000;
 
 /**
  * Hộp thư kiểu ứng dụng nhắn tin, chiếm trọn tấm nội dung (AppShell: trang "full bleed").
@@ -27,7 +28,7 @@ export function InboxPage({ initialConversationId }: { initialConversationId?: s
   const tenantId = me.currentTenant?.id;
   const [filter, setFilter] = useState<InboxFilter>("all");
   const [selectedId, setSelectedId] = useState<string | null>(initialConversationId ?? null);
-  const [version, setVersion] = useState(0); // tăng khi có sự kiện realtime → khung chat tải lại
+  const [version, setVersion] = useState(0); // tăng khi tải lại dự phòng → khung chat tải lại
   const [now, setNow] = useState(() => Date.now());
 
   const { data, problem, loading, reload } = useApiData(() =>
@@ -48,15 +49,11 @@ export function InboxPage({ initialConversationId }: { initialConversationId?: s
     reload();
   }, [filter, tenantId, reload]);
 
-  // Realtime: máy chủ đẩy {type, conversationId}; chỉ là tín hiệu, dữ liệu tải lại qua API có kiểm quyền.
+  // Realtime: mọi useApiData của trang (danh sách, khung chat) tự tải lại khi máy chủ báo nhóm inbox/customers/care đổi — một kết nối
+  // chung cho cả tab (RealtimeProvider). Ở đây chỉ còn tải lại dự phòng.
   useEffect(() => {
-    const source = new EventSource("/api/inbox/stream");
-    source.onmessage = () => refreshAll();
     const poll = setInterval(refreshAll, fallbackPollMs);
-    return () => {
-      source.close();
-      clearInterval(poll);
-    };
+    return () => clearInterval(poll);
   }, [refreshAll, tenantId]);
 
   // Đồng hồ cho "đã chờ X phút".
@@ -121,9 +118,7 @@ function NoConversation({ attentionCount, onShowAttention }: { attentionCount: n
   return (
     <div className="relative isolate flex h-full flex-col items-center justify-center gap-6 overflow-hidden bg-canvas px-6 text-center">
 
-      <span aria-hidden className="flex size-12 items-center justify-center rounded-xl bg-muted text-foreground/70">
-        <MessagesSquare className="size-6" />
-      </span>
+      <IconTile icon={MessagesSquare} size="lg" />
 
       <div className="flex max-w-md flex-col gap-2">
         <h2 className="text-xl font-semibold">Chọn một hội thoại để xem</h2>

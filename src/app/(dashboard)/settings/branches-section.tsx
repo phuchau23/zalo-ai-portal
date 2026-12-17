@@ -2,8 +2,8 @@
 
 import { useMemo, useState, type FormEvent } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { CalendarOff, ChevronDown, Info, LoaderCircle, Lock, MapPin, Phone, Plus, Star, Store, Trash2 } from "lucide-react";
-import { Field } from "@/components/common/field";
+import { CalendarOff, ChevronDown, Clock, Info, LoaderCircle, Lock, MapPin, Phone, Plus, Star, Store, Trash2 } from "lucide-react";
+import { Field, FieldAction } from "@/components/common/field";
 import { IconTile } from "@/components/common/icon-tile";
 import { SectionHeader } from "@/components/common/page-header";
 import { EmptyState, ErrorState, LoadingRows } from "@/components/common/states";
@@ -11,6 +11,7 @@ import { WeekWindowsEditor } from "@/components/common/week-windows-editor";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { DateInput } from "@/components/ui/date-input";
 import { Input } from "@/components/ui/input";
 import { useSession } from "@/components/session/session-provider";
 import { call, type ApiResult } from "@/lib/api/call";
@@ -206,7 +207,7 @@ function AddBranchForm({ onAdded }: { onAdded: () => void }) {
   return (
     <AddPanel icon={Plus} title="Thêm chi nhánh" description="Mã ngắn gọn, không dấu (ví dụ CN-Q1) để in trên hóa đơn và lọc lịch.">
       <form noValidate onSubmit={(e) => void onSubmit(e)} className="flex flex-col gap-3">
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[9rem_1fr_1fr_9rem_auto] lg:items-end">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[9rem_1fr_1fr_9rem_auto] lg:items-start">
           <Field id="branch-code" label="Mã" error={errors.code}>
             <Input
               id="branch-code"
@@ -253,10 +254,12 @@ function AddBranchForm({ onAdded }: { onAdded: () => void }) {
               className="h-11 bg-card sm:h-9"
             />
           </Field>
-          <Button type="submit" disabled={saving || !values.code.trim() || !values.name.trim()} className="h-11 sm:h-9">
-            {saving ? <LoaderCircle className="animate-spin motion-reduce:animate-none" aria-hidden /> : <Plus aria-hidden />}
-            {saving ? "Đang thêm..." : "Thêm"}
-          </Button>
+          <FieldAction spacer="hidden lg:block">
+            <Button type="submit" disabled={saving || !values.code.trim() || !values.name.trim()} className="h-11 sm:h-9">
+              {saving ? <LoaderCircle className="animate-spin motion-reduce:animate-none" aria-hidden /> : <Plus aria-hidden />}
+              {saving ? "Đang thêm..." : "Thêm"}
+            </Button>
+          </FieldAction>
         </div>
         {!Object.keys(errors).length && <ActionError problem={problem} />}
       </form>
@@ -369,6 +372,7 @@ function HoursEditor({ branchId, hours, canEdit, onSaved }: { branchId: string; 
       idPrefix={`h-${branchId}`}
       value={value}
       canEdit={canEdit}
+      icon={Clock}
       title="Giờ mở cửa"
       description="Ngày không có khung giờ là ngày nghỉ. Có thể thêm nhiều khung (sáng, chiều) trong một ngày."
       saveLabel="Lưu giờ mở cửa"
@@ -388,8 +392,11 @@ function HoursEditor({ branchId, hours, canEdit, onSaved }: { branchId: string; 
 }
 
 const closureDay = new Intl.DateTimeFormat("vi-VN", { day: "2-digit" });
-const closureMonth = new Intl.DateTimeFormat("vi-VN", { month: "2-digit", year: "numeric" });
+// "02/11/2026" — không dùng month+year của vi-VN vì ra "tháng 11, 2026" (quá dài cho ô lịch nhỏ).
+const closureDate = new Intl.DateTimeFormat("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric" });
 const closureWeekday = new Intl.DateTimeFormat("vi-VN", { weekday: "long" });
+/** yyyy-MM-dd theo giờ máy (cùng dạng `closures[].date` của BE) để so "đã qua". */
+const closureIso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
 function ClosuresEditor({ branchId, closures, canEdit, onChanged }: { branchId: string; closures: BranchClosure[]; canEdit: boolean; onChanged: () => void }) {
   const [date, setDate] = useState("");
@@ -418,21 +425,31 @@ function ClosuresEditor({ branchId, closures, canEdit, onChanged }: { branchId: 
     onChanged();
   }
 
-  const sorted = [...closures].sort((a, b) => a.date.localeCompare(b.date));
+  // Ngày sắp tới lên trước (gần nhất trên cùng), ngày đã qua xuống dưới và mờ đi — ngày lễ năm ngoái không chiếm chỗ đầu danh sách.
+  const today = closureIso(new Date());
+  const sorted = [
+    ...closures.filter((c) => c.date >= today).sort((a, b) => a.date.localeCompare(b.date)),
+    ...closures.filter((c) => c.date < today).sort((a, b) => b.date.localeCompare(a.date)),
+  ];
   return (
     <SubCard icon={CalendarOff} tone="warning" title="Ngày nghỉ" description="Lễ, Tết, nghỉ đột xuất. Những ngày này không nhận lịch hẹn.">
       {canEdit && (
-        <form noValidate onSubmit={(e) => void add(e)} className="grid gap-3 sm:grid-cols-[10rem_1fr_auto] sm:items-end">
-          <Field id={`c-${branchId}-date`} label="Ngày" error={problem?.fieldErrors.date}>
-            <Input id={`c-${branchId}-date`} type="date" required value={date} onChange={(e) => setDate(e.target.value)} aria-invalid={Boolean(problem?.fieldErrors.date)} className="h-11 sm:h-9" />
-          </Field>
-          <Field id={`c-${branchId}-reason`} label="Lý do" error={problem?.fieldErrors.reason}>
-            <Input id={`c-${branchId}-reason`} maxLength={200} placeholder="Nghỉ Tết" value={reason} onChange={(e) => setReason(e.target.value)} aria-invalid={Boolean(problem?.fieldErrors.reason)} className="h-11 sm:h-9" />
-          </Field>
-          <Button type="submit" variant="outline" disabled={busy || !date} className="h-11 sm:h-9">
-            <Plus aria-hidden />
-            Thêm
-          </Button>
+        // Xếp theo độ rộng của chính khung (khung Ngày nghỉ chỉ rộng nửa trang trên máy tính): đủ ~28rem mới để 3 ô một hàng.
+        <form noValidate onSubmit={(e) => void add(e)} className="@container">
+          <div className="grid gap-3 @md:grid-cols-[10rem_minmax(0,1fr)_auto] @md:items-start">
+            <Field id={`c-${branchId}-date`} label="Ngày" error={problem?.fieldErrors.date}>
+              <DateInput id={`c-${branchId}-date`} required value={date} onChange={(value) => setDate(value)} aria-invalid={Boolean(problem?.fieldErrors.date)} className="h-11 sm:h-9" />
+            </Field>
+            <Field id={`c-${branchId}-reason`} label="Lý do" error={problem?.fieldErrors.reason}>
+              <Input id={`c-${branchId}-reason`} maxLength={200} placeholder="Nghỉ Tết" value={reason} onChange={(e) => setReason(e.target.value)} aria-invalid={Boolean(problem?.fieldErrors.reason)} className="h-11 sm:h-9" />
+            </Field>
+            <FieldAction spacer="hidden @md:block">
+              <Button type="submit" variant="outline" disabled={busy || !date} className="h-11 sm:h-9">
+                <Plus aria-hidden />
+                Thêm
+              </Button>
+            </FieldAction>
+          </div>
         </form>
       )}
       {problem && !Object.keys(problem.fieldErrors).length && <ActionError problem={problem} />}
@@ -445,18 +462,28 @@ function ClosuresEditor({ branchId, closures, canEdit, onChanged }: { branchId: 
         <ul className="flex flex-col gap-2">
           {sorted.map((c) => {
             const day = new Date(`${c.date}T00:00:00`);
+            const past = c.date < today;
             return (
-              <li key={c.id} className="flex items-center gap-3 rounded-xl border bg-background p-2 pr-1 text-sm">
-                <span className="flex w-14 shrink-0 flex-col items-center rounded-lg bg-warning/10 py-1 leading-tight text-warning" aria-hidden>
-                  <span className="tabular text-base font-bold">{closureDay.format(day)}</span>
-                  <span className="tabular text-[10px] font-medium">{closureMonth.format(day)}</span>
+              <li key={c.id} className={cn("flex items-center gap-3 rounded-xl border bg-background p-2 pr-1 text-sm", past && "bg-muted/30")}>
+                {/* Ô tờ lịch: dải tháng ở trên, số ngày lớn bên dưới. Ngày đầy đủ (có năm) nằm ở dòng chữ bên cạnh. */}
+                <span
+                  className={cn(
+                    "flex w-12 shrink-0 flex-col overflow-hidden rounded-lg border bg-card text-center leading-none",
+                    past ? "text-muted-foreground" : "border-warning/25",
+                  )}
+                  aria-hidden
+                >
+                  <span className={cn("tabular py-1 text-[10px] font-semibold", past ? "bg-muted" : "bg-warning/15 text-warning")}>T{day.getMonth() + 1}</span>
+                  <span className="tabular py-1.5 text-base font-bold">{closureDay.format(day)}</span>
                 </span>
-                <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="font-medium first-letter:uppercase">
-                    <span className="sr-only">{c.date} </span>
-                    {closureWeekday.format(day)}
+                <span className={cn("flex min-w-0 flex-1 flex-col", past && "text-muted-foreground")}>
+                  <span className="font-medium">
+                    <span className="capitalize">{closureWeekday.format(day)}</span>
+                    {past && <span className="ml-2 rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium">Đã qua</span>}
                   </span>
-                  <span className="truncate text-xs text-muted-foreground">{c.reason || "Không ghi lý do"}</span>
+                  <span className="truncate text-xs text-muted-foreground">
+                    <span className="tabular">{closureDate.format(day)}</span> · {c.reason || "Không ghi lý do"}
+                  </span>
                 </span>
                 {canEdit && (
                   <Button variant="ghost" size="icon-sm" className="size-11 text-muted-foreground hover:text-destructive sm:size-8" aria-label={`Bỏ ngày nghỉ ${c.date}`} disabled={busy} onClick={() => void remove(c.id)}>

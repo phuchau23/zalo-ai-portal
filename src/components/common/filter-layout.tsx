@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { RotateCcw, SlidersHorizontal } from "lucide-react";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
+import { IconTile } from "./icon-tile";
 
 /**
  * Bố cục trang danh sách có bộ lọc (chủ dự án chốt 2026-11-01): từ màn lg cột bộ lọc bên trái (đứng yên khi cuộn, rộng tối đa
@@ -28,9 +29,7 @@ export function FilterLayout({
     <div className={cn("grid items-start gap-5 lg:grid-cols-[minmax(14rem,17.5rem)_minmax(0,1fr)] lg:gap-6", className)}>
       <aside aria-label="Bộ lọc" className="surface flex min-w-0 flex-col gap-5 rounded-2xl p-4 lg:sticky lg:top-4 lg:p-5">
         <div className="flex items-center gap-2">
-          <span className="flex size-7 items-center justify-center rounded-lg bg-primary/10 text-primary" aria-hidden>
-            <SlidersHorizontal className="size-4" />
-          </span>
+          <IconTile icon={SlidersHorizontal} size="sm" className="size-7" />
           <h2 className="flex-1 text-sm font-semibold">Bộ lọc</h2>
           {onReset && (
             <button

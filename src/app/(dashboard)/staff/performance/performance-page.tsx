@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { motion } from "motion/react";
 import { ArrowDown, ArrowUp, ArrowUpDown, CalendarCheck2, Clock4, Crown, HandCoins, Repeat, Store, Trophy, UserRoundX, Users, Wallet } from "lucide-react";
+import { useEntrance } from "@/components/common/glass";
 import { PageHeader } from "@/components/common/page-header";
 import { PeriodPicker } from "@/components/common/period-picker";
 import { PersonAvatar } from "@/components/common/person-avatar";
@@ -15,11 +16,11 @@ import { useSession } from "@/components/session/session-provider";
 import { call } from "@/lib/api/call";
 import { api, type Schemas } from "@/lib/api/client";
 import { branchName, hasPermission } from "@/lib/crm";
-import { fadeUp, stagger } from "@/lib/motion";
+import { stagger } from "@/lib/motion";
 import { hoursLabel, presetRange, rangeFromQuery, rangeLabel, shiftDays, sortBy, type DateRange } from "@/lib/reports";
 import { useApiData, useApiQuery } from "@/lib/use-api-data";
 import { cn } from "@/lib/utils";
-import { count, money, moneyShort, percentText, ratio } from "../../reports/report-format";
+import { count, money, percentText, ratio } from "../../reports/report-format";
 import { StaffTabs } from "../staff-tabs";
 
 type Row = Schemas["StaffPerformanceResponse"];
@@ -35,9 +36,12 @@ const returningRate = (r: Row) => ratio(r.returningCustomers, r.customers) ?? 0;
  * Hiệu suất nhân viên (C5): ai mang về doanh thu, làm bao nhiêu buổi, giữ chân khách thế nào, giờ làm và hoa hồng.
  * Quản lý (xem doanh thu công ty hoặc quản lý nhân viên) thấy cả đội: ba thẻ dẫn đầu + bảng xếp hạng sắp xếp được.
  * Nhân viên thường chỉ thấy số của chính mình (tài khoản phải gắn hồ sơ nhân viên).
+ * Giờ làm (chấm công) và hoa hồng chỉ hiện khi máy chủ bật tính năng đó (me.features; tạm tắt từ 2026-12-02).
  */
 export function PerformancePage() {
+  const entrance = useEntrance();
   const { me } = useSession();
+  const { attendance: showHours, commissions: showCommission } = me.features;
   const tenant = me.currentTenant;
   const seesTeam = hasPermission(tenant, "view_company_revenue") || hasPermission(tenant, "manage_staff");
   const search = useSearchParams();
@@ -101,7 +105,13 @@ export function PerformancePage() {
               <strong>Doanh thu</strong> tính từ dòng hóa đơn có gắn nhân viên; <strong>buổi làm</strong> là lịch hẹn đã hoàn thành.
             </li>
             <li>
-              <strong>Khách quay lại</strong>: khách của nhân viên đó đã từng đến trước khoảng này. <strong>Giờ làm</strong> lấy từ chấm công.
+              <strong>Khách quay lại</strong>: khách của nhân viên đó đã từng đến trước khoảng này.
+              {showHours && (
+                <>
+                  {" "}
+                  <strong>Giờ làm</strong> lấy từ chấm công.
+                </>
+              )}
             </li>
             <li>Bấm tiêu đề cột để sắp xếp. Nhân viên chỉ thấy số của chính mình.</li>
           </ul>
@@ -145,22 +155,22 @@ export function PerformancePage() {
       ) : (
         <motion.div variants={stagger} initial="hidden" animate="show" className={cn("flex flex-col gap-5 transition-opacity", report.stale && "opacity-70")}>
           {seesTeam && data.length > 1 && (
-            <motion.div variants={fadeUp} className="grid gap-3 md:grid-cols-3">
+            <motion.div variants={entrance} className="grid gap-3 md:grid-cols-3">
               {topRevenue && topRevenue.revenue > 0 && <Spotlight tone="success" icon={Wallet} title="Doanh thu cao nhất" row={topRevenue} value={money(topRevenue.revenue)} />}
               {topSessions && topSessions.appointmentsDone > 0 && <Spotlight tone="primary" icon={CalendarCheck2} title="Làm nhiều buổi nhất" row={topSessions} value={`${count(topSessions.appointmentsDone)} buổi`} />}
               {topLoyal && topLoyal.customers >= 3 && <Spotlight tone="ai" icon={Repeat} title="Giữ chân khách tốt nhất" row={topLoyal} value={`${percentText(returningRate(topLoyal))} khách quay lại`} />}
             </motion.div>
           )}
 
-          <motion.div variants={fadeUp} className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            <StatCard emphasis icon={Wallet} tone="success" label={seesTeam ? "Doanh thu cả đội" : "Doanh thu của bạn"} value={totals.revenue} format={moneyShort} title={money(totals.revenue)} hint={rangeLabel(range)} />
+          <motion.div variants={entrance} className={cn("grid gap-3 sm:grid-cols-2", showHours && showCommission ? "xl:grid-cols-4" : showHours || showCommission ? "lg:grid-cols-3" : "")}>
+            <StatCard emphasis icon={Wallet} tone="success" label={seesTeam ? "Doanh thu cả đội" : "Doanh thu của bạn"} value={totals.revenue} format={money} hint={rangeLabel(range)} />
             <StatCard tint="sky" icon={CalendarCheck2} label="Buổi đã làm" value={totals.done} format={count} hint={totals.noShows ? `${count(totals.noShows)} lịch khách không đến` : "Không có lịch khách bỏ"} />
-            <StatCard tint="peach" icon={Clock4} tone="ai" label="Giờ làm" value={Math.round(totals.hours)} format={(n) => `${count(n)} giờ`} hint={totals.hours > 0 ? `${moneyShort(Math.round(totals.revenue / totals.hours))} mỗi giờ làm` : "Theo chấm công"} />
-            <StatCard tint="butter" icon={HandCoins} tone="warning" label="Hoa hồng" value={totals.commission} format={moneyShort} title={money(totals.commission)} hint="Phát sinh trong khoảng" />
+            {showHours && <StatCard tint="peach" icon={Clock4} tone="ai" label="Giờ làm" value={Math.round(totals.hours)} format={(n) => `${count(n)} giờ`} hint={totals.hours > 0 ? `${money(Math.round(totals.revenue / totals.hours))} mỗi giờ làm` : "Theo chấm công"} />}
+            {showCommission && <StatCard tint="butter" icon={HandCoins} tone="warning" label="Hoa hồng" value={totals.commission} format={money} hint="Phát sinh trong khoảng" />}
           </motion.div>
 
           {seesTeam && (
-            <motion.section variants={fadeUp} aria-label="Bảng xếp hạng nhân viên" className="surface overflow-hidden rounded-2xl">
+            <motion.section variants={entrance} aria-label="Bảng xếp hạng nhân viên" className="surface overflow-hidden rounded-2xl">
               <div className="flex items-center justify-between gap-3 px-5 pt-5 pb-3">
                 <div>
                   <h2 className="text-[15px] font-semibold tracking-tight">Bảng xếp hạng</h2>
@@ -179,12 +189,12 @@ export function PerformancePage() {
                         <span className="truncate font-medium">{r.staffName}</span>
                         <span className="text-xs text-muted-foreground">{branchName(branches.data, r.branchId)}</span>
                       </div>
-                      <span className="text-right font-semibold tabular-nums">{moneyShort(r.revenue)}</span>
+                      <span className="text-right font-semibold tabular-nums">{money(r.revenue)}</span>
                     </div>
                     <dl className="grid grid-cols-3 gap-2 text-center">
                       <MiniStat label="Buổi" value={count(r.appointmentsDone)} />
                       <MiniStat label="Quay lại" value={r.customers ? percentText(returningRate(r)) : "—"} />
-                      <MiniStat label="Giờ làm" value={hoursLabel(r.hoursWorked)} />
+                      {showHours ? <MiniStat label="Giờ làm" value={hoursLabel(r.hoursWorked)} /> : <MiniStat label="Khách" value={count(r.customers)} />}
                     </dl>
                   </li>
                 ))}
@@ -200,9 +210,9 @@ export function PerformancePage() {
                       <SortHead label="Không đến" k="noShows" sort={sort} onSort={setSort} right />
                       <SortHead label="Khách" k="customers" sort={sort} onSort={setSort} right />
                       <SortHead label="Quay lại" k="returning" sort={sort} onSort={setSort} right />
-                      <SortHead label="Giờ làm" k="hoursWorked" sort={sort} onSort={setSort} right />
-                      <SortHead label="DT / giờ" k="perHour" sort={sort} onSort={setSort} right />
-                      <SortHead label="Hoa hồng" k="commission" sort={sort} onSort={setSort} right />
+                      {showHours && <SortHead label="Giờ làm" k="hoursWorked" sort={sort} onSort={setSort} right />}
+                      {showHours && <SortHead label="DT / giờ" k="perHour" sort={sort} onSort={setSort} right />}
+                      {showCommission && <SortHead label="Hoa hồng" k="commission" sort={sort} onSort={setSort} right />}
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -222,8 +232,8 @@ export function PerformancePage() {
                           </TableCell>
                           <TableCell className="text-right">
                             <span className="flex flex-col items-end gap-1">
-                              <span className="font-semibold tabular-nums" title={money(r.revenue)}>
-                                {moneyShort(r.revenue)}
+                              <span className="font-semibold tabular-nums">
+                                {money(r.revenue)}
                               </span>
                               <span className="h-1.5 w-20 overflow-hidden rounded-full bg-muted" aria-hidden>
                                 <span className="block h-full rounded-full bg-success" style={{ width: `${(r.revenue / maxRevenue) * 100}%` }} />
@@ -234,9 +244,9 @@ export function PerformancePage() {
                           <TableCell className={cn("text-right tabular-nums", r.noShows > 0 ? "font-medium text-warning" : "text-muted-foreground")}>{count(r.noShows)}</TableCell>
                           <TableCell className="text-right tabular-nums">{count(r.customers)}</TableCell>
                           <TableCell className="text-right tabular-nums">{r.customers ? percentText(returningRate(r)) : "—"}</TableCell>
-                          <TableCell className="text-right tabular-nums">{hoursLabel(r.hoursWorked)}</TableCell>
-                          <TableCell className="text-right text-muted-foreground tabular-nums">{r.hoursWorked > 0 ? moneyShort(perHour(r)) : "—"}</TableCell>
-                          <TableCell className="text-right font-medium tabular-nums">{moneyShort(r.commission)}</TableCell>
+                          {showHours && <TableCell className="text-right tabular-nums">{hoursLabel(r.hoursWorked)}</TableCell>}
+                          {showHours && <TableCell className="text-right text-muted-foreground tabular-nums">{r.hoursWorked > 0 ? money(perHour(r)) : "—"}</TableCell>}
+                          {showCommission && <TableCell className="text-right font-medium tabular-nums">{money(r.commission)}</TableCell>}
                         </TableRow>
                       );
                     })}
@@ -247,7 +257,7 @@ export function PerformancePage() {
           )}
 
           {!seesTeam && data[0] && (
-            <motion.div variants={fadeUp} className="grid gap-3 sm:grid-cols-3">
+            <motion.div variants={entrance} className="grid gap-3 sm:grid-cols-3">
               <StatCard icon={Users} label="Khách đã phục vụ" value={data[0].customers} format={count} hint={`${count(data[0].returningCustomers)} khách quay lại`} />
               <StatCard icon={Repeat} tone="success" label="Tỷ lệ khách quay lại" value={returningRate(data[0])} format={percentText} hint="Khách đã từng đến trước đó" />
               <StatCard icon={UserRoundX} tone={data[0].noShows ? "warning" : "muted"} label="Khách không đến" value={data[0].noShows} format={count} hint="Lịch hẹn khách bỏ" />
