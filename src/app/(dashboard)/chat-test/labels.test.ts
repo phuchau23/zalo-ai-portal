@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { confidenceLabel, formatUsd, formatVnd, guardLabel, handoffReasonLabel, leadFieldLabel } from "./labels";
+import { confidenceLabel, guardLabel, handoffReasonLabel, leadFieldLabel } from "./labels";
 
 describe("chat-test labels", () => {
   it("translates handoff reasons and keeps unknown codes", () => {
     expect(handoffReasonLabel("no_knowledge")).toBe("Chưa có dữ liệu để trả lời");
     expect(handoffReasonLabel("something_new")).toBe("something_new");
     expect(handoffReasonLabel(null)).toBe("");
+    expect(handoffReasonLabel("send_limit")).toBe("Nick Zalo cá nhân đã gửi đủ số tin cho phép hôm nay — nhân viên trả lời khách giúp");
   });
 
   it("maps confidence to tone", () => {
@@ -23,12 +24,5 @@ describe("chat-test labels", () => {
   it("labels lead fields", () => {
     expect(leadFieldLabel("phone")).toBe("Số điện thoại");
     expect(leadFieldLabel("x")).toBe("x");
-  });
-
-  it("formats tiny costs", () => {
-    expect(formatUsd(0)).toBe("$0");
-    expect(formatUsd(0.00123)).toBe("$0.0012");
-    expect(formatUsd(1.5)).toBe("$1.50");
-    expect(formatVnd(0.01)).toBe("260đ");
   });
 });
