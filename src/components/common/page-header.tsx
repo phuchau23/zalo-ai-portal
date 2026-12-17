@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowLeft, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
+import { NavTitle } from "@/components/shell/nav-title";
 import { cn } from "@/lib/utils";
 import { IconTile } from "./icon-tile";
 import { PageHelp } from "./page-help";
@@ -44,7 +45,8 @@ export function PageHeader({
       )}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="flex min-w-0 flex-col gap-1.5">
-          <h1 className="text-[28px] leading-[1.05] font-semibold text-balance sm:text-[36px]">{title}</h1>
+          {/* Tiêu đề dạng chữ đổi theo tên menu doanh nghiệp tự đặt (vd "Khách hàng" → "Học viên"). */}
+          <h1 className="text-[28px] leading-[1.05] font-semibold text-balance sm:text-[36px]">{typeof title === "string" ? <NavTitle title={title} /> : title}</h1>
           {description && <p className="max-w-2xl text-sm text-pretty text-muted-foreground sm:text-[15px]">{description}</p>}
           {meta}
         </div>
