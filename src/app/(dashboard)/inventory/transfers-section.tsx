@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { ArrowLeftRight, ArrowRight, CircleAlert, CircleCheck, LoaderCircle } from "lucide-react";
-import { Field } from "@/components/common/field";
+import { Field, FieldAction } from "@/components/common/field";
 import { SectionHeader } from "@/components/common/page-header";
 import { EmptyState } from "@/components/common/states";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -45,6 +45,16 @@ export function TransfersSection({ ctx }: { ctx: InventoryContext }) {
   const valid = fromId && toId && fromId !== toId && lines.length > 0 && lines.every((l) => (Number(l.quantity) || 0) > 0);
   const nameOf = (id: string) => branches.find((b) => b.id === id)?.name ?? "";
 
+  // Chặn trùng từ gốc thay vì báo lỗi: ô "Đến" làm mờ chi nhánh nơi đi; chọn "Từ" trùng ô "Đến" → hai ô tự đổi chỗ.
+  function changeFrom(next: string) {
+    if (next === toId) setToId(fromId);
+    setFromId(next);
+  }
+  function swap() {
+    setFromId(toId);
+    setToId(fromId);
+  }
+
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setSaving(true);
@@ -80,9 +90,10 @@ export function TransfersSection({ ctx }: { ctx: InventoryContext }) {
         </p>
       )}
 
-      <div className="grid gap-4 rounded-2xl border bg-muted/30 p-4 sm:grid-cols-[1fr_auto_1fr] sm:items-end">
+      {/* Canh mép trên: lỗi (nếu máy chủ báo) hiện dưới một ô không đẩy lệch ô bên kia. */}
+      <div className="grid gap-4 rounded-2xl border bg-muted/30 p-4 sm:grid-cols-[1fr_auto_1fr] sm:items-start">
         <Field id="tr-from" label="Từ chi nhánh" error={errors.fromBranchId}>
-          <Select value={fromId} onValueChange={setFromId} disabled={saving}>
+          <Select value={fromId} onValueChange={changeFrom} disabled={saving}>
             <SelectTrigger id="tr-from" className="h-11 w-full bg-background sm:h-9" aria-invalid={Boolean(errors.fromBranchId)}>
               <SelectValue placeholder="Chọn" />
             </SelectTrigger>
@@ -95,18 +106,29 @@ export function TransfersSection({ ctx }: { ctx: InventoryContext }) {
             </SelectContent>
           </Select>
         </Field>
-        <span className="hidden size-9 items-center justify-center rounded-full bg-active-gradient text-white shadow-glow sm:mb-0.5 sm:flex" aria-hidden>
-          <ArrowRight className="size-4" />
-        </span>
-        <Field id="tr-to" label="Đến chi nhánh" error={errors.toBranchId ?? (fromId && fromId === toId ? "Chọn chi nhánh khác nơi đi." : undefined)}>
+        <FieldAction className="hidden sm:flex">
+          <button
+            type="button"
+            onClick={swap}
+            disabled={saving || !fromId || !toId}
+            title="Đổi chiều chuyển"
+            aria-label={`Đổi chiều: chuyển từ ${nameOf(toId)} sang ${nameOf(fromId)}`}
+            className="group flex size-9 items-center justify-center rounded-full bg-active-gradient text-white shadow-glow outline-none transition-transform hover:scale-105 focus-visible:ring-[3px] focus-visible:ring-ring/50 active:scale-95 disabled:pointer-events-none disabled:opacity-50 motion-reduce:transition-none"
+          >
+            <ArrowRight className="size-4 transition-transform duration-200 group-hover:rotate-180 motion-reduce:transition-none" aria-hidden />
+          </button>
+        </FieldAction>
+        <Field id="tr-to" label="Đến chi nhánh" error={errors.toBranchId}>
           <Select value={toId} onValueChange={setToId} disabled={saving}>
-            <SelectTrigger id="tr-to" className="h-11 w-full bg-background sm:h-9" aria-invalid={Boolean(errors.toBranchId) || (Boolean(fromId) && fromId === toId)}>
+            <SelectTrigger id="tr-to" className="h-11 w-full bg-background sm:h-9" aria-invalid={Boolean(errors.toBranchId)}>
               <SelectValue placeholder="Chọn" />
             </SelectTrigger>
+            {/* Làm mờ nơi đi chứ không bỏ khỏi danh sách: Radix giữ một <select> ẩn trong form, đổi giá trị cùng lúc
+                với đổi danh sách thì ô ẩn chưa có lựa chọn mới và tự đặt về rỗng (ô "Đến" mất giá trị khi đổi chiều). */}
             <SelectContent>
               {branches.map((b) => (
-                <SelectItem key={b.id} value={b.id}>
-                  {b.name}
+                <SelectItem key={b.id} value={b.id} disabled={b.id === fromId}>
+                  {b.id === fromId ? `${b.name} (nơi đi)` : b.name}
                 </SelectItem>
               ))}
             </SelectContent>

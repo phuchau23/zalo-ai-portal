@@ -5,12 +5,12 @@ import { ArrowDownLeft, ArrowUpRight, History, Minus } from "lucide-react";
 import { EmptyState, ErrorState, LoadingRows } from "@/components/common/states";
 import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { SearchSelect } from "@/components/common/search-select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { call } from "@/lib/api/call";
 import { api } from "@/lib/api/client";
 import { formatDateTime, formatMoney } from "@/lib/format";
-import { movementKindOf, signedQuantity } from "@/lib/inventory";
+import { movementKindOf, movementNoteOf, signedQuantity } from "@/lib/inventory";
 import { formatQty } from "@/lib/sales";
 import { useApiData } from "@/lib/use-api-data";
 import { cn } from "@/lib/utils";
@@ -37,19 +37,16 @@ export function MovementsSection({ ctx }: { ctx: InventoryContext }) {
         <Label htmlFor="mv-item" className="shrink-0 text-muted-foreground">
           Xem lịch sử của
         </Label>
-        <Select value={itemFilter} onValueChange={setItemFilter}>
-          <SelectTrigger id="mv-item" className="h-11 w-full rounded-xl bg-card shadow-card sm:h-10 sm:w-72">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={ALL}>Mọi sản phẩm</SelectItem>
-            {products.map((p) => (
-              <SelectItem key={p.id} value={p.id}>
-                {p.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <SearchSelect
+          id="mv-item"
+          value={itemFilter}
+          onChange={setItemFilter}
+          options={[{ value: ALL, label: "Mọi sản phẩm", pinned: true }, ...products.map((p) => ({ value: p.id, label: p.name }))]}
+          placeholder="Mọi sản phẩm"
+          searchPlaceholder="Tìm sản phẩm…"
+          listLabel="Sản phẩm"
+          triggerClassName="rounded-xl bg-card shadow-card sm:h-10 sm:w-72"
+        />
       </div>
 
       {problem && !data ? (
@@ -97,7 +94,7 @@ export function MovementsSection({ ctx }: { ctx: InventoryContext }) {
                     </TableCell>
                     <TableCell className="tabular text-right font-medium">{formatQty(m.balanceAfter)}</TableCell>
                     <TableCell className="tabular hidden text-right text-muted-foreground md:table-cell">{m.unitCost === null ? "—" : formatMoney(m.unitCost)}</TableCell>
-                    <TableCell className="hidden max-w-64 truncate text-xs text-muted-foreground lg:table-cell">{m.note ?? (m.refType ? `${m.refType}` : "")}</TableCell>
+                    <TableCell className="hidden max-w-64 truncate text-xs text-muted-foreground lg:table-cell">{movementNoteOf(m)}</TableCell>
                   </TableRow>
                 );
               })}
