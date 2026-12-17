@@ -5,10 +5,14 @@ import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { motion } from "motion/react";
 import type { LucideIcon } from "lucide-react";
+import { useSession } from "@/components/session/session-provider";
+import { canAccess, type AccessRule } from "@/lib/access";
 import { spring } from "@/lib/motion";
 import { cn } from "@/lib/utils";
+import { IconTile } from "./icon-tile";
 
-export type SubNavItem = { href: string; label: string; description: string; icon: LucideIcon };
+/** `ownerOnly` / `permission`: người không đủ quyền không thấy mục này (trang đó cũng tự chuyển sang 403 nếu gõ thẳng). */
+export type SubNavItem = AccessRule & { href: string; label: string; description: string; icon: LucideIcon };
 
 /**
  * Bố cục trang có nhiều mục con (Cài đặt, Thiết lập trợ lý): danh sách mục bên trái (máy tính) hoặc hàng nút cuộn ngang
@@ -28,8 +32,10 @@ export function SubNavLayout({
   tone?: "primary" | "ai";
 }) {
   const pathname = usePathname();
+  const { me } = useSession();
+  const shown = items.filter((i) => canAccess(i, me.currentTenant));
   // Mục khớp dài nhất thắng: "/settings/team" không làm sáng "/settings".
-  const active = items
+  const active = shown
     .filter((i) => pathname === i.href || pathname.startsWith(`${i.href}/`))
     .sort((a, b) => b.href.length - a.href.length)[0];
 
@@ -39,7 +45,7 @@ export function SubNavLayout({
       <div className="grid items-start gap-6 md:grid-cols-[13.5rem_minmax(0,1fr)] lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-8">
         <nav aria-label={label} className="-mx-4 overflow-x-auto px-4 sm:-mx-6 sm:px-6 md:sticky md:top-8 md:mx-0 md:overflow-visible md:px-0">
           <ul className="flex gap-2 md:flex-col md:gap-1">
-            {items.map((item) => {
+            {shown.map((item) => {
               const isActive = item === active;
               const Icon = item.icon;
               return (
@@ -62,19 +68,8 @@ export function SubNavLayout({
                         transition={spring}
                       />
                     )}
-                    <span
-                      className={cn(
-                        "relative flex size-4 shrink-0 items-center justify-center rounded-lg transition-colors md:size-8",
-                        isActive
-                          ? tone === "ai"
-                            ? "text-ai md:bg-ai md:text-white md:shadow-glow-ai"
-                            : "text-primary md:bg-active-gradient md:text-white md:shadow-glow"
-                          : "text-muted-foreground group-hover:text-foreground md:bg-muted md:group-hover:bg-background",
-                      )}
-                      aria-hidden
-                    >
-                      <Icon className="size-4" />
-                    </span>
+                    {/* Hình minh hoạ luôn đủ màu (kiểu lưới tiện ích); mục đang mở nổi bằng thẻ nền phía sau, không đổi màu icon. */}
+                    <IconTile icon={Icon} tone={tone === "ai" ? "ai" : "primary"} size="sm" className="size-6 md:size-8" />
                     <span className="relative flex flex-col gap-0.5 md:pt-0.5">
                       <span>{item.label}</span>
                       <span className="hidden text-xs leading-snug font-normal text-muted-foreground md:block">{item.description}</span>
