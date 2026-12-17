@@ -5,15 +5,25 @@ import { Bot, CircleDashed, Database, FileStack, LoaderCircle, type LucideIcon }
 import { AnimatedNumber } from "@/components/common/animated-number";
 import { IconTile, type Tone } from "@/components/common/icon-tile";
 import { call } from "@/lib/api/call";
-import { api } from "@/lib/api/client";
+import { api, type KnowledgeStatus } from "@/lib/api/client";
 import { usePolling, useApiData } from "@/lib/use-api-data";
 import { cn } from "@/lib/utils";
 
-/** Tổng quan kho + tiến độ chuẩn bị dữ liệu cho bot; tự cập nhật trong lúc còn việc đang chạy. */
-export function StatusBar() {
+const isBusy = (data: KnowledgeStatus | undefined) => Boolean(data && (data.chunksPendingIndex > 0 || data.documentsProcessing > 0));
+
+/**
+ * Tải GET /knowledge/status một lần cho cả trang (thanh trạng thái, thông báo cần duyệt lại, bộ lọc duyệt chuyên môn);
+ * tự tải lại trong lúc còn việc đang chạy.
+ */
+export function useKnowledgeStatus() {
   const { data, reload } = useApiData(() => call(() => api.GET("/knowledge/status")));
-  const busy = Boolean(data && (data.chunksPendingIndex > 0 || data.documentsProcessing > 0));
-  usePolling(busy, reload);
+  usePolling(isBusy(data), reload);
+  return { data, reload };
+}
+
+/** Tổng quan kho + tiến độ chuẩn bị dữ liệu cho bot. */
+export function StatusBar({ data }: { data: KnowledgeStatus | undefined }) {
+  const busy = isBusy(data);
 
   const indexed = data ? data.chunks - data.chunksPendingIndex : 0;
   const percent = data && data.chunks > 0 ? Math.round((indexed / data.chunks) * 100) : 0;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { KnowledgeDiffItem } from "@/lib/api/client";
-import { decide, initialDecisions, lockedMissingKeys, plannedCounts, setAll, toSelections } from "./selection";
+import { countLostReview, decide, initialDecisions, lockedMissingKeys, plannedCounts, setAll, showsLostReview, toSelections } from "./selection";
 
 function item(partial: Partial<KnowledgeDiffItem> & Pick<KnowledgeDiffItem, "key" | "type" | "code">): KnowledgeDiffItem {
   return {
@@ -61,5 +61,31 @@ describe("import selection", () => {
     d = decide(items, d, "missing:DV-XONG", "apply");
 
     expect(plannedCounts(items, d)).toEqual({ added: 2, updated: 1, merged: 0, deleted: 1 });
+  });
+});
+
+describe("medical review loss", () => {
+  const medical: KnowledgeDiffItem[] = [
+    item({ key: "DV-60", type: "changed", code: "DV-60", losesMedicalReview: true }),
+    item({ key: "DV-75", type: "changed", code: "DV-75" }),
+    item({ key: "DV-90P", type: "possibleDuplicate", code: "DV-90P", existingCode: "DV-90", losesMedicalReview: true }),
+    item({ key: "DV-NEW", type: "added", code: "DV-NEW" }),
+  ];
+
+  it("flags changed rows always, possible duplicates only when merging", () => {
+    expect(showsLostReview(medical[0], "apply")).toBe(true);
+    expect(showsLostReview(medical[0], "skip")).toBe(true);
+    expect(showsLostReview(medical[1], "apply")).toBe(false);
+    expect(showsLostReview(medical[2], "merge")).toBe(true);
+    expect(showsLostReview(medical[2], "keepBoth")).toBe(false);
+    expect(showsLostReview(medical[2], "skip")).toBe(false);
+  });
+
+  it("counts only selected changes that drop the review mark", () => {
+    const d = initialDecisions(medical);
+    expect(countLostReview(medical, d)).toBe(1);
+    expect(countLostReview(medical, decide(medical, d, "DV-90P", "merge"))).toBe(2);
+    expect(countLostReview(medical, decide(medical, d, "DV-90P", "keepBoth"))).toBe(1);
+    expect(countLostReview(medical, decide(medical, d, "DV-60", "skip"))).toBe(0);
   });
 });

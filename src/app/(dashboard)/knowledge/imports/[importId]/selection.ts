@@ -51,6 +51,25 @@ export function toSelections(items: KnowledgeDiffItem[], decisions: Decisions): 
   });
 }
 
+/**
+ * Mục này có hiện nhãn "Sẽ phải duyệt chuyên môn lại" không: BE báo `losesMedicalReview` (đổi nội dung sức khỏe của mục đang
+ * "Đã duyệt chuyên môn"). Với mục "có thể trùng", chỉ khi chọn Gộp mới đụng tới mục cũ đã duyệt.
+ */
+export function showsLostReview(item: KnowledgeDiffItem, decision: Decision): boolean {
+  return item.losesMedicalReview && (item.type !== "possibleDuplicate" || decision === "merge");
+}
+
+/** Số mục được chọn sẽ mất dấu "Đã duyệt chuyên môn": thay đổi được áp dụng + có thể trùng chọn Gộp. */
+export function countLostReview(items: KnowledgeDiffItem[], decisions: Decisions): number {
+  return items.filter((item) => {
+    const decision = decisions[item.key] ?? "skip";
+    return (
+      item.losesMedicalReview &&
+      ((item.type === "changed" && decision === "apply") || (item.type === "possibleDuplicate" && decision === "merge"))
+    );
+  }).length;
+}
+
 export type PlannedCounts = { added: number; updated: number; merged: number; deleted: number };
 
 export function plannedCounts(items: KnowledgeDiffItem[], decisions: Decisions): PlannedCounts {

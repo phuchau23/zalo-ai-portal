@@ -7,13 +7,15 @@ import { PageHeader } from "@/components/common/page-header";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useSession } from "@/components/session/session-provider";
+import { knowledgeHref, type MedicalReviewFilter } from "@/lib/medical-review";
 import { DocumentsTab } from "./documents-tab";
 import { DownloadButtons } from "./download-buttons";
 import { HistoryTab } from "./history-tab";
 import { ImportTab } from "./import-tab";
 import { ItemsTab } from "./items-tab";
+import { MedicalReviewBanner } from "./medical-review";
 import { SearchTab } from "./search-tab";
-import { StatusBar } from "./status-bar";
+import { StatusBar, useKnowledgeStatus } from "./status-bar";
 
 export type KnowledgeTab = "items" | "import" | "history" | "documents" | "search";
 
@@ -25,15 +27,26 @@ const tabs: Record<KnowledgeTab, { label: string; icon: LucideIcon }> = {
   search: { label: "Thử tìm kiếm", icon: Search },
 };
 
-export function KnowledgePage({ initialTab }: { initialTab: KnowledgeTab }) {
+export function KnowledgePage({ initialTab, initialReview }: { initialTab: KnowledgeTab; initialReview: MedicalReviewFilter }) {
   const router = useRouter();
   const { me } = useSession();
   const canEdit = me.currentTenant?.role === "owner";
   const [tab, setTab] = useState<KnowledgeTab>(initialTab);
+  // Bộ lọc duyệt chuyên môn của tab Dữ liệu nằm ở đây (không trong ItemsTab) để thông báo đầu trang đặt được, và giữ trên đường dẫn.
+  const [review, setReview] = useState<MedicalReviewFilter>(initialReview);
+  const status = useKnowledgeStatus();
+  const medical = status.data?.medicalReview;
+  // undefined = đang tải trạng thái: chưa hiện phần duyệt chuyên môn, nhưng vẫn giữ bộ lọc lấy từ đường dẫn.
+  const reviewEnabled = medical?.enabled;
+
+  function go(nextTab: KnowledgeTab, nextReview: MedicalReviewFilter) {
+    setTab(nextTab);
+    setReview(nextReview);
+    router.replace(knowledgeHref(nextTab, nextReview), { scroll: false });
+  }
 
   function changeTab(value: string) {
-    setTab(value as KnowledgeTab);
-    router.replace(`/knowledge?tab=${value}`, { scroll: false });
+    go(value as KnowledgeTab, review);
   }
 
   return (
@@ -54,9 +67,11 @@ export function KnowledgePage({ initialTab }: { initialTab: KnowledgeTab }) {
             <li>
               Tài liệu tự do (PDF, Word) nạp ở tab <strong>Tài liệu</strong>; dùng tab <strong>Thử tìm kiếm</strong> để xem bot tìm ra đoạn nào.
             </li>
-            <li>
-              Thông tin sức khỏe chỉ được bot dùng khi mục đã bật <strong>Đã duyệt chuyên môn</strong>.
-            </li>
+            {reviewEnabled && (
+              <li>
+                Thông tin sức khỏe chỉ được bot dùng khi mục đã bật <strong>Đã duyệt chuyên môn</strong>. Đổi nội dung sức khỏe thì cần duyệt lại.
+              </li>
+            )}
           </ol>
         }
         actions={
@@ -72,7 +87,15 @@ export function KnowledgePage({ initialTab }: { initialTab: KnowledgeTab }) {
         }
       />
 
-      <StatusBar />
+      {tab !== "import" && (
+        <MedicalReviewBanner
+          summary={medical}
+          onOpen={(target) => go(target, target === "items" ? "stale" : review)}
+          hidden={tab === "items" && review === "stale" ? ["items"] : tab === "documents" ? ["documents"] : []}
+        />
+      )}
+
+      <StatusBar data={status.data} />
 
       <Tabs value={tab} onValueChange={changeTab} className="gap-0">
         <div className="-mx-1 overflow-x-auto px-1 pt-1 pb-2 [scrollbar-width:none]">
@@ -89,7 +112,14 @@ export function KnowledgePage({ initialTab }: { initialTab: KnowledgeTab }) {
           </TabsList>
         </div>
         <TabsContent value="items" className="pt-3">
-          <ItemsTab canEdit={canEdit} onImport={() => changeTab("import")} />
+          <ItemsTab
+            canEdit={canEdit}
+            onImport={() => changeTab("import")}
+            reviewEnabled={reviewEnabled}
+            review={review}
+            onReviewChange={(value) => go("items", value)}
+            onReviewChanged={status.reload}
+          />
         </TabsContent>
         <TabsContent value="import" className="pt-3">
           <ImportTab canEdit={canEdit} />
@@ -98,7 +128,7 @@ export function KnowledgePage({ initialTab }: { initialTab: KnowledgeTab }) {
           <HistoryTab />
         </TabsContent>
         <TabsContent value="documents" className="pt-3">
-          <DocumentsTab canEdit={canEdit} />
+          <DocumentsTab canEdit={canEdit} reviewEnabled={reviewEnabled} onReviewChanged={status.reload} />
         </TabsContent>
         <TabsContent value="search" className="pt-3">
           <SearchTab />
