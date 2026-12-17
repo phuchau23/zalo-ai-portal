@@ -27,6 +27,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { call } from "@/lib/api/call";
 import { api, type CareSuggestion, type TenantMember } from "@/lib/api/client";
 import { problemMessage, type ApiProblem } from "@/lib/api/problem";
+import { channelLabel } from "@/lib/channels";
 import { careStatusLabels, escalationLabel, formatVnTime, messagingWindow, outcomeLabel, outcomes, temperatures, triggerLabel } from "@/lib/customers";
 import { cn } from "@/lib/utils";
 import { elapsed } from "../inbox/inbox-utils";
@@ -150,6 +151,9 @@ export function SuggestionCard({
               </Badge>
               {showContact && <Badge variant="outline">{triggerLabel(s.trigger)}</Badge>}
               {s.isTest && <span className="rounded-md bg-muted px-1.5 py-px text-[10px] font-semibold text-muted-foreground uppercase">Chat thử</span>}
+              {!s.isTest && s.channel === "zalopersonal" && (
+                <span className="rounded-md bg-zalo-soft px-1.5 py-px text-[10px] font-semibold text-zalo">{channelLabel(s.channel)}</span>
+              )}
             </h3>
             <p className="text-xs text-muted-foreground">
               {s.lastCustomerMessageAt ? `Khách im lặng ${elapsed(s.lastCustomerMessageAt, now)}` : "Chưa có tin của khách"}
