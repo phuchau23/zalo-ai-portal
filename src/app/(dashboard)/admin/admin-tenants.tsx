@@ -37,15 +37,16 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { DateInput } from "@/components/ui/date-input";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { call } from "@/lib/api/call";
 import { api, type AdminTenant, type Schemas } from "@/lib/api/client";
 import { type ApiProblem } from "@/lib/api/problem";
 import { expiryState, formatVnDate, quotaLabel, tenantStatusLabel, vnDateToIso } from "@/lib/admin";
+import { aiCostView, sumVnd, vcbRateNote } from "@/lib/ai-cost";
 import { useApiData } from "@/lib/use-api-data";
 import { cn } from "@/lib/utils";
-import { formatUsd, formatVnd } from "../chat-test/labels";
 import { ActionError, AddPanel, MotionItem, MotionList } from "../settings/settings-ui";
 import { CredentialBox } from "../settings/team-section";
 import { Field } from "./field";
@@ -80,7 +81,9 @@ export function AdminTenants() {
   const [query, setQuery] = useState("");
 
   const tenants = data ?? [];
-  const costThisMonth = tenants.reduce((sum, t) => sum + t.aiCostThisMonthUsd, 0);
+  const costThisMonthUsd = tenants.reduce((sum, t) => sum + t.aiCostThisMonthUsd, 0);
+  // VND chính xác do BE tính (giá bán USD Vietcombank từng ngày); có doanh nghiệp chưa có tỷ giá → tổng chỉ hiện USD.
+  const costThisMonth = aiCostView(costThisMonthUsd, sumVnd(tenants.map((t) => ({ usd: t.aiCostThisMonthUsd, vnd: t.aiCostThisMonthVnd }))));
   const active = tenants.filter((t) => t.status === "active").length;
   const renewals = tenants.filter(needsRenewal).length;
   const conversations = tenants.reduce((sum, t) => sum + t.conversationsThisMonth, 0);
@@ -129,8 +132,15 @@ export function AdminTenants() {
         <StatTile icon={Building2} label="Doanh nghiệp" hint={data ? `${active} đang hoạt động` : ""}>
           {data ? <AnimatedNumber value={tenants.length} /> : "—"}
         </StatTile>
-        <StatTile icon={Bot} tone="ai" label="Chi phí AI tháng này" hint={data ? `≈ ${formatVnd(costThisMonth)}` : ""}>
-          <span className="tabular">{data ? formatUsd(costThisMonth) : "—"}</span>
+        <StatTile
+          icon={Bot}
+          tone="ai"
+          label="Chi phí AI tháng này"
+          hint={data ? (costThisMonth.hasVnd ? `${costThisMonth.secondary} · giá bán USD VCB từng ngày` : costThisMonth.secondary) : ""}
+        >
+          <span className="tabular" title={costThisMonth.hasVnd ? vcbRateNote : undefined}>
+            {data ? costThisMonth.main : "—"}
+          </span>
         </StatTile>
         <StatTile icon={MessagesSquare} tone="success" label="Hội thoại tháng này" hint="Khách thật, không tính Chat thử">
           {data ? <AnimatedNumber value={conversations} /> : "—"}
@@ -326,10 +336,10 @@ function TenantRow({ tenant: t }: { tenant: AdminTenant }) {
               )}
             </Metric>
             <Metric label="AI tháng này">
-              <span className="tabular text-foreground">{formatUsd(t.aiCostThisMonthUsd)}</span>
+              <CostValue usd={t.aiCostThisMonthUsd} vnd={t.aiCostThisMonthVnd} />
             </Metric>
             <Metric label="Tháng trước">
-              <span className="tabular text-foreground">{formatUsd(t.aiCostLastMonthUsd)}</span>
+              <CostValue usd={t.aiCostLastMonthUsd} vnd={t.aiCostLastMonthVnd} />
             </Metric>
             <Metric label="Hạn thuê">
               <span
@@ -352,6 +362,17 @@ function TenantRow({ tenant: t }: { tenant: AdminTenant }) {
         </span>
       </Link>
     </MotionItem>
+  );
+}
+
+/** Chi phí AI một tháng: VND chính xác (BE) + USD nhỏ; chưa có tỷ giá → chỉ USD. */
+function CostValue({ usd, vnd }: { usd: number; vnd: number | null }) {
+  const view = aiCostView(usd, vnd);
+  return (
+    <span className="flex flex-col leading-tight" title={view.hasVnd ? vcbRateNote : view.secondary}>
+      <span className="tabular text-foreground">{view.main}</span>
+      {view.hasVnd && <span className="tabular text-[11px] text-muted-foreground">{view.secondary}</span>}
+    </span>
   );
 }
 
@@ -445,7 +466,7 @@ function CreateTenantForm({ onCancel, onCreated }: { onCancel: () => void; onCre
             </Select>
           </Field>
           <Field id="t-expires" label="Hạn thuê (không bắt buộc)" hint="Để trống = không thời hạn. Quá hạn 3 ngày hệ thống tự khóa." error={errors.expiresAt}>
-            <Input id="t-expires" type="date" value={values.expiresOn} onChange={(e) => update({ expiresOn: e.target.value })} className={input} />
+            <DateInput id="t-expires" value={values.expiresOn} onChange={(value) => update({ expiresOn: value })} className={input} />
           </Field>
           <Field id="t-quota" label="Hạn mức riêng (không bắt buộc)" hint={`Để trống = theo gói (${selectedPlan?.conversationsPerMonth ?? "không giới hạn"}).`} error={errors.conversationQuota}>
             <Input id="t-quota" type="number" inputMode="numeric" min={0} value={values.quota} onChange={(e) => update({ quota: e.target.value })} aria-invalid={Boolean(errors.conversationQuota)} className={input} />
