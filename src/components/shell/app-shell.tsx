@@ -4,14 +4,16 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { MotionConfig } from "motion/react";
-import { Building2 } from "lucide-react";
+import { Building2, Lock } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { GlassBackdrop, useGlass } from "@/components/common/glass";
 import { EmptyState } from "@/components/common/states";
+import { RemiZaloContact } from "@/components/common/zalo-contact";
 import { useSession } from "@/components/session/session-provider";
 import { call } from "@/lib/api/call";
 import { api } from "@/lib/api/client";
+import { noTenantNotice } from "@/lib/support";
 import { useMediaQuery } from "@/lib/use-media-query";
 import { cn } from "@/lib/utils";
 import { ExpiryBanner, UsageBanner } from "./banners";
@@ -123,6 +125,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   }
 
   const navProps = { me, groups, settings, pathname, counts, busy, onSwitchTenant: (id: string) => void switchTenant(id), onLogout: () => void logout() };
+  // Không có doanh nghiệp đang hoạt động: nói rõ đang tạm khóa hay chưa thuộc doanh nghiệp nào, kèm Zalo của Remi.
+  const notice = noTenantNotice(me.tenants);
   const banners = me.currentTenant?.role === "owner" && (
     <>
       <ExpiryBanner expiresAt={me.currentTenant.expiresAt} />
@@ -172,14 +176,17 @@ export function AppShell({ children }: { children: ReactNode }) {
                   </>
                 ) : (
                   <EmptyState
-                    icon={Building2}
-                    title="Chưa có doanh nghiệp đang hoạt động"
-                    description="Tài khoản của bạn chưa thuộc doanh nghiệp nào, hoặc doanh nghiệp đã bị tạm khóa. Liên hệ quản trị viên để được thêm vào doanh nghiệp."
+                    icon={notice.kind === "locked" ? Lock : Building2}
+                    title={notice.title}
+                    description={notice.description}
+                    actionsBelow
                   >
-                    {me.isSuperAdmin && (
+                    {me.isSuperAdmin ? (
                       <Link href="/admin" className={cn(buttonVariants({ variant: "outline" }), "h-11 sm:h-9")}>
                         Mở trang quản trị hệ thống
                       </Link>
+                    ) : (
+                      <RemiZaloContact withCopy />
                     )}
                   </EmptyState>
                 )}
