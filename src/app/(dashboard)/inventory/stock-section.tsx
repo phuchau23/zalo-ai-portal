@@ -6,6 +6,7 @@ import { ArrowRight, Boxes, Check, CircleAlert, LoaderCircle, Package, PackageX,
 import { Field } from "@/components/common/field";
 import { FilterLayout, FilterSection } from "@/components/common/filter-layout";
 import { FilterPills } from "@/components/common/filter-pills";
+import { useEntrance } from "@/components/common/glass";
 import { StatCard } from "@/components/common/stat-card";
 import { IconTile, type Tone } from "@/components/common/icon-tile";
 import { EmptyState, ErrorState, LoadingRows } from "@/components/common/states";
@@ -19,7 +20,7 @@ import { call } from "@/lib/api/call";
 import { api, type StockLevel } from "@/lib/api/client";
 import { problemMessage, type ApiProblem } from "@/lib/api/problem";
 import { formatMoney } from "@/lib/format";
-import { fadeUp, stagger } from "@/lib/motion";
+import { stagger } from "@/lib/motion";
 import { formatQty, parseQty } from "@/lib/sales";
 import { useApiData } from "@/lib/use-api-data";
 import { cn } from "@/lib/utils";
@@ -249,8 +250,9 @@ function StatTile({
   hint?: string;
   format?: (n: number) => string;
 }) {
+  const entrance = useEntrance();
   return (
-    <motion.li variants={fadeUp} className="min-w-0">
+    <motion.li variants={entrance} className="min-w-0">
       <StatCard icon={icon} tone={tone} label={label} value={value} format={format} hint={hint} className="h-full" />
     </motion.li>
   );

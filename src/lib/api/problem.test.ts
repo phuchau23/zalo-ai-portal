@@ -73,6 +73,27 @@ describe("problemMessage", () => {
   it("translates inventory codes", () => {
     expect(problemMessage(toProblem({ code: "purchase_state" }, 409))).toBe("Phiếu nhập đã nhận hoặc đã hủy.");
   });
+
+  it("translates personal Zalo codes, keeping the BE title for the account limit", () => {
+    expect(problemMessage(toProblem({ code: "zalo_personal_not_configured" }, 409))).toContain("chưa cấu hình kết nối Zalo cá nhân");
+    expect(problemMessage(toProblem({ code: "zalo_personal_unavailable" }, 503))).toContain("chưa sẵn sàng");
+    expect(problemMessage(toProblem({ code: "zalo_personal_needs_qr" }, 409))).toContain("Quét lại mã QR");
+    const limit = toProblem({ code: "zalo_personal_limit", title: "Đã đạt số nick Zalo cá nhân tối đa (3)." }, 409);
+    expect(problemMessage(limit)).toBe("Đã đạt số nick Zalo cá nhân tối đa (3).");
+    expect(problemMessage(toProblem({ code: "zalo_personal_no_nick" }, 409))).toContain("Chưa kết nối nick Zalo cá nhân");
+    expect(problemMessage(toProblem({ code: "zalo_personal_no_running_nick" }, 409))).toContain("Không có nick nào đang chạy");
+  });
+
+  it("translates proxy and quick reply codes, keeping BE titles where they carry detail", () => {
+    expect(problemMessage(toProblem({ code: "proxy_duplicate" }, 409))).toBe("Proxy này đã có trong kho.");
+    expect(problemMessage(toProblem({ code: "proxy_unusable" }, 409))).toContain("chọn proxy khác");
+    expect(problemMessage(toProblem({ code: "proxy_cooling", title: "x" }, 409))).toBe("Proxy vừa thả khỏi một nick, đang nghỉ 7 ngày.");
+    const inUse = toProblem({ code: "proxy_in_use", title: "Proxy đang gán cho nick khác." }, 409);
+    expect(problemMessage(inUse)).toBe("Proxy đang gán cho nick khác.");
+    expect(problemMessage(toProblem({ code: "quick_reply_duplicate" }, 409))).toContain("Phím tắt này đã có");
+    const max = toProblem({ code: "quick_reply_limit", title: "Tối đa 200 tin nhắn mẫu." }, 409);
+    expect(problemMessage(max)).toBe("Tối đa 200 tin nhắn mẫu.");
+  });
 });
 
 describe("fileErrors", () => {

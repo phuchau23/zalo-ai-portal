@@ -21,6 +21,7 @@ export function ColumnChart({
   valueLabel,
   summary,
   height = 200,
+  mutedZero = false,
 }: {
   data: ColumnDatum[];
   max?: number;
@@ -30,6 +31,8 @@ export function ColumnChart({
   valueLabel: string;
   summary: string;
   height?: number;
+  /** Ngày giá trị 0 vẽ vạch xám nhạt (không lẫn với cột có số) — ví dụ chi phí theo ngày. */
+  mutedZero?: boolean;
 }) {
   const [active, setActive] = useState<number | null>(null);
   const n = data.length;
@@ -71,7 +74,7 @@ export function ColumnChart({
         <div className="relative flex items-end gap-[3px] border-b border-border" style={{ height }} aria-hidden>
           {target !== undefined && (
             <div className="pointer-events-none absolute inset-x-0 z-10 border-t border-dashed border-warning/70" style={{ bottom: `${(target / max) * 100}%` }}>
-              {targetLabel && <span className="absolute -top-5 right-0 rounded bg-card px-1 text-[11px] font-medium text-warning">{targetLabel}</span>}
+              {targetLabel && <span className="absolute -top-5 right-0 rounded bg-card-base px-1 text-[11px] font-medium text-warning">{targetLabel}</span>}
             </div>
           )}
           {data.map((d, i) => {
@@ -82,7 +85,7 @@ export function ColumnChart({
                 <motion.div
                   className={cn(
                     "w-full origin-bottom rounded-t-[5px] transition-colors",
-                    reached ? "bg-primary" : "bg-primary/30",
+                    mutedZero && d.value === 0 ? "bg-foreground/10" : reached ? "bg-primary" : "bg-primary/30",
                     active === i && "ring-2 ring-primary ring-offset-1 ring-offset-card",
                     active !== null && active !== i && "opacity-60",
                   )}
@@ -106,23 +109,26 @@ export function ColumnChart({
       <p aria-live="polite" className="sr-only">
         {current ? `${current.longLabel}: ${valueLabel} ${format(current.value)}` : ""}
       </p>
-      <table className="sr-only">
-        <caption>{summary}</caption>
-        <thead>
-          <tr>
-            <th scope="col">Ngày</th>
-            <th scope="col">{valueLabel}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {data.map((d) => (
-            <tr key={d.key}>
-              <th scope="row">{d.longLabel}</th>
-              <td>{format(d.value)}</td>
+      {/* Bảng ẩn cho trình đọc màn hình. Bọc trong div: thẻ <table> không co về 1px như sr-only nên vẫn đẩy trang rộng ra trên điện thoại. */}
+      <div className="sr-only">
+        <table>
+          <caption>{summary}</caption>
+          <thead>
+            <tr>
+              <th scope="col">Ngày</th>
+              <th scope="col">{valueLabel}</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {data.map((d) => (
+              <tr key={d.key}>
+                <th scope="row">{d.longLabel}</th>
+                <td>{format(d.value)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }

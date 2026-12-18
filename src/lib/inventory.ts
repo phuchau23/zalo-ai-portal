@@ -15,7 +15,24 @@ export const movementKindLabels: Record<MovementKind, { label: string; variant: 
 };
 
 export function movementKindOf(value: string): { label: string; variant: BadgeVariant } {
-  return movementKindLabels[value as MovementKind] ?? { label: value, variant: "outline" };
+  return movementKindLabels[value as MovementKind] ?? { label: "Khác", variant: "outline" };
+}
+
+/** Nguồn của một lần xuất nhập (mã `refType` của BE) → chữ cho cột "Ghi chú" khi dòng không có ghi chú riêng. */
+const movementSourceLabels: Record<string, string> = {
+  invoice: "Hóa đơn bán hàng",
+  invoice_void: "Hủy hóa đơn, trả lại kho",
+  purchase_order: "Phiếu nhập hàng",
+  transfer: "Chuyển kho giữa chi nhánh",
+  stock_count: "Kiểm kê",
+  manual: "Điều chỉnh tay",
+};
+
+/** Ghi chú người nhập ưu tiên; không có thì ghi nguồn bằng tiếng Việt. Mã lạ → "Khác" (không bao giờ hiện mã nội bộ). */
+export function movementNoteOf(movement: { note?: string | null; refType?: string | null }): string {
+  if (movement.note) return movement.note;
+  if (!movement.refType) return "";
+  return movementSourceLabels[movement.refType] ?? "Khác";
 }
 
 export type PurchaseStatus = "draft" | "received" | "cancelled";

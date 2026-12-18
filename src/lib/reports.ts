@@ -164,7 +164,8 @@ export function tickIndexes(count: number, maxLabels: number): number[] {
   const step = Math.ceil((count - 1) / (maxLabels - 1));
   const out: number[] = [];
   for (let i = 0; i < count - 1; i += step) out.push(i);
-  if (count - 1 - out[out.length - 1] < step / 2 && out.length > 1) out.pop();
+  // Nhãn cuối luôn hiện; nhãn ngay trước nó cách chưa đủ một bước thì bỏ (vd 30 ngày, bước 2: "01/12" dính "02/12").
+  if (count - 1 - out[out.length - 1] < step && out.length > 1) out.pop();
   out.push(count - 1);
   return out;
 }

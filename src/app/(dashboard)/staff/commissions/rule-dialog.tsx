@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import { Calculator, LoaderCircle } from "lucide-react";
 import { Field, describedBy } from "@/components/common/field";
 import { FilterPills } from "@/components/common/filter-pills";
+import { SearchSelect } from "@/components/common/search-select";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -14,6 +15,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { call } from "@/lib/api/call";
 import { api, type CatalogItem, type Schemas, type StaffMember } from "@/lib/api/client";
 import { problemMessage, type ApiProblem } from "@/lib/api/problem";
+import { kindLabels, type CatalogKind } from "@/lib/crm";
 import { formatMoney } from "@/lib/format";
 import { commissionAmount, scopeLabels, type CommissionScope } from "./commission-rules";
 
@@ -112,18 +114,18 @@ export function RuleDialog({
 
           {scope === "item" && (
             <Field id="rule-item" label="Mục cụ thể" error={itemError ?? errors.catalogItemId}>
-              <Select value={itemId} onValueChange={setItemId}>
-                <SelectTrigger id="rule-item" className="h-11 w-full sm:h-10" aria-invalid={!!itemError} aria-describedby={describedBy("rule-item", itemError)}>
-                  <SelectValue placeholder="Chọn dịch vụ, gói hoặc sản phẩm" />
-                </SelectTrigger>
-                <SelectContent>
-                  {items.map((i) => (
-                    <SelectItem key={i.id} value={i.id}>
-                      {i.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <SearchSelect
+                id="rule-item"
+                value={itemId || null}
+                onChange={setItemId}
+                options={items.map((i) => ({ value: i.id, label: i.name, group: kindLabels[i.kind as CatalogKind] }))}
+                placeholder="Chọn dịch vụ, gói hoặc sản phẩm"
+                searchPlaceholder="Tìm dịch vụ, gói, sản phẩm…"
+                listLabel="Mục tính hoa hồng"
+                invalid={!!itemError}
+                describedBy={describedBy("rule-item", itemError)}
+                triggerClassName="sm:h-10"
+              />
             </Field>
           )}
 

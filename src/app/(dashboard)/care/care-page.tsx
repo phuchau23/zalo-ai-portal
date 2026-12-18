@@ -6,14 +6,16 @@ import { motion } from "motion/react";
 import { Flame, HeartHandshake, Hourglass, UserRound, Users } from "lucide-react";
 import { FilterLayout, FilterSection } from "@/components/common/filter-layout";
 import { FilterPills, type FilterOption } from "@/components/common/filter-pills";
+import { useEntrance } from "@/components/common/glass";
 import { EmptyState, ErrorState } from "@/components/common/states";
 import { buttonVariants } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useSession } from "@/components/session/session-provider";
 import { call } from "@/lib/api/call";
 import { api } from "@/lib/api/client";
-import { fadeUp, stagger } from "@/lib/motion";
-import { useApiData, useNow } from "@/lib/use-api-data";
+import { stagger } from "@/lib/motion";
+import { useApiData, useNow, usePolling } from "@/lib/use-api-data";
+import { CallListSection } from "./call-list-section";
 import { PhoneDueSection } from "./phone-due-section";
 import { SuggestionCard } from "./suggestion-card";
 
@@ -36,6 +38,7 @@ const statuses: { value: Status; label: string }[] = [
 ];
 
 export function CarePage() {
+  const entrance = useEntrance();
   const { me } = useSession();
   const isOwner = me.currentTenant?.role === "owner";
   const [filter, setFilter] = useState<Filter>("all");
@@ -53,16 +56,8 @@ export function CarePage() {
     refresh();
   }, [filter, status, me.currentTenant?.id, refresh]);
 
-  // Gợi ý mới do AI tạo (sự kiện "care") hoặc khách nhắn lại → tải lại; dự phòng 60 giây một lần.
-  useEffect(() => {
-    const source = new EventSource("/api/inbox/stream");
-    source.onmessage = () => refresh();
-    const poll = setInterval(refresh, 60_000);
-    return () => {
-      source.close();
-      clearInterval(poll);
-    };
-  }, [refresh, me.currentTenant?.id]);
+  // Gợi ý mới do AI tạo hoặc khách nhắn lại: useApiData tự tải lại theo realtime (nhóm care/customers/inbox). Dự phòng 2 phút một lần.
+  usePolling(true, refresh, 120_000);
 
   const items = data ?? [];
   const filtered = filter !== "all" || status !== "open";
@@ -99,6 +94,7 @@ export function CarePage() {
         </>
       }
     >
+      <CallListSection />
       <PhoneDueSection />
 
       {problem && !data && <ErrorState problem={problem} onRetry={refresh} />}
@@ -137,7 +133,7 @@ export function CarePage() {
       )}
       <motion.div key={`${filter}-${status}`} variants={stagger} initial="hidden" animate="show" className="flex flex-col gap-4">
         {items.map((s) => (
-          <motion.div key={`${s.id}-${s.updatedAt}`} variants={fadeUp}>
+          <motion.div key={`${s.id}-${s.updatedAt}`} variants={entrance}>
             <SuggestionCard suggestion={s} members={members} isOwner={isOwner} now={now} onChanged={refresh} />
           </motion.div>
         ))}

@@ -207,26 +207,29 @@ export function TrendChart({
       <p aria-live="polite" className="sr-only">
         {activeDatum ? `${activeDatum.longLabel}: ${valueLabel} ${formatValue(activeDatum.value)}${activeDatum.note ? `, ${activeDatum.note}` : ""}` : ""}
       </p>
-      <table className="sr-only">
-        <caption>{summary}</caption>
-        <thead>
-          <tr>
-            <th scope="col">Thời gian</th>
-            <th scope="col">{valueLabel}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {data.map((d) => (
-            <tr key={d.key}>
-              <th scope="row">{d.longLabel}</th>
-              <td>
-                {formatValue(d.value)}
-                {d.note ? ` (${d.note})` : ""}
-              </td>
+      {/* Bảng ẩn cho trình đọc màn hình. Bọc trong div: thẻ <table> không co về 1px như sr-only nên vẫn đẩy trang rộng ra trên điện thoại. */}
+      <div className="sr-only">
+        <table>
+          <caption>{summary}</caption>
+          <thead>
+            <tr>
+              <th scope="col">Thời gian</th>
+              <th scope="col">{valueLabel}</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {data.map((d) => (
+              <tr key={d.key}>
+                <th scope="row">{d.longLabel}</th>
+                <td>
+                  {formatValue(d.value)}
+                  {d.note ? ` (${d.note})` : ""}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }

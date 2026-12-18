@@ -10,9 +10,9 @@ import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { call } from "@/lib/api/call";
 import { api, type Appointment, type Schemas } from "@/lib/api/client";
-import { addDays, defaultTimeZone, formatTime, isTerminal, serviceNames, startOfDayIso, statusLabel, todayKey } from "@/lib/appointments";
+import { addDays, appointmentHref, defaultTimeZone, formatTime, isTerminal, serviceNames, startOfDayIso, statusLabel, todayKey } from "@/lib/appointments";
+import { fitFontSize } from "@/lib/fit-text";
 import { formatMoney } from "@/lib/format";
-import { compactVnd } from "@/lib/home";
 import { useApiData } from "@/lib/use-api-data";
 import { cn } from "@/lib/utils";
 
@@ -21,8 +21,9 @@ type Today = Schemas["TodayReport"];
 /**
  * "Hôm nay": doanh thu, lịch hẹn, khách mới, hóa đơn (GET /reports/today) + các lịch còn lại trong ngày (mọi chi nhánh).
  * Không có quyền xem báo cáo thì chỉ hiện danh sách lịch.
+ * `loading`: số liệu hôm nay đang tải → giữ chỗ bằng 4 ô cùng cỡ, để khối lịch bên dưới không bị đẩy xuống khi số về.
  */
-export function TodayPanel({ today, now }: { today: Today | undefined; now: number }) {
+export function TodayPanel({ today, loading = false, now }: { today: Today | undefined; loading?: boolean; now: number }) {
   const day = todayKey(defaultTimeZone, now);
   const from = startOfDayIso(day, defaultTimeZone);
   const to = startOfDayIso(addDays(day, 1), defaultTimeZone);
@@ -55,6 +56,20 @@ export function TodayPanel({ today, now }: { today: Today | undefined; now: numb
         </Link>
       </div>
 
+      {!today && loading && (
+        <div role="status" aria-label="Đang tải số liệu hôm nay" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {(["lime", "sky", "peach", "butter"] as const).map((t) => (
+            <div key={t} className={cn("glass-tint flex min-h-36 flex-col justify-between gap-3 p-4 sm:p-5", tints[t])}>
+              <span className="skeleton block h-4 w-20" />
+              <span className="flex flex-col gap-2">
+                <span className="skeleton block h-9 w-16" />
+                <span className="skeleton block h-3 w-28" />
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+
       {today && (
         <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <Kpi
@@ -63,9 +78,8 @@ export function TodayPanel({ today, now }: { today: Today | undefined; now: numb
             tint="lime"
             label="Doanh thu"
             value={today.revenue}
-            format={compactVnd}
-            title={formatMoney(today.revenue)}
-            hint={today.revenue > 0 ? `Tiền mặt ${compactVnd(today.cash)} · CK ${compactVnd(today.transfer)}` : "Chưa có khoản thu"}
+            format={formatMoney}
+            hint={today.revenue > 0 ? `Tiền mặt ${formatMoney(today.cash)} · CK ${formatMoney(today.transfer)}` : "Chưa có khoản thu"}
           />
           <Kpi
             icon={CalendarDays}
@@ -94,7 +108,7 @@ export function TodayPanel({ today, now }: { today: Today | undefined; now: numb
         </dl>
       )}
 
-      <div className="surface flex flex-col gap-3 p-5">
+      <div className="glass-card flex flex-col gap-3 p-5">
         <h3 className="flex items-center gap-1.5 text-sm font-semibold">
           <CalendarCheck2 className="size-4 text-primary" aria-hidden />
           Lịch sắp tới
@@ -106,7 +120,7 @@ export function TodayPanel({ today, now }: { today: Today | undefined; now: numb
             ))}
           </div>
         ) : upcoming.length === 0 ? (
-          <div className="flex flex-col items-start gap-3 rounded-xl border border-dashed bg-muted/30 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-col items-start gap-3 rounded-2xl border border-dashed border-foreground/15 bg-card-base/35 p-4 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-sm text-muted-foreground">Không còn lịch hẹn nào trong hôm nay.</p>
             <Link href="/appointments?new=1" className={cn(buttonVariants({ variant: "outline", size: "sm" }), "h-11 rounded-full sm:h-8")}>
               <CalendarPlus aria-hidden />
@@ -120,10 +134,10 @@ export function TodayPanel({ today, now }: { today: Today | undefined; now: numb
               return (
                 <li key={a.id}>
                   <Link
-                    href={`/appointments?date=${day}`}
-                    className="group -mx-2 flex items-center gap-3 rounded-xl px-2 py-2 transition-colors hover:bg-accent/50 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+                    href={appointmentHref(a, defaultTimeZone)}
+                    className="group -mx-2 flex items-center gap-3 rounded-2xl px-2 py-2 transition-colors hover:bg-card-base/60 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
                   >
-                    <span className="tabular flex w-14 shrink-0 flex-col items-center rounded-lg bg-primary/10 py-1 text-sm leading-tight font-semibold text-primary">
+                    <span className="glass-pill tabular flex w-14 shrink-0 flex-col items-center rounded-xl py-1 text-sm leading-tight font-semibold text-foreground">
                       {formatTime(a.startAt, defaultTimeZone)}
                       <span className="text-[10px] font-medium opacity-75">{formatTime(a.endAt, defaultTimeZone)}</span>
                     </span>
@@ -157,21 +171,21 @@ export function TodayPanel({ today, now }: { today: Today | undefined; now: numb
 
 const plainNumber = (n: number) => n.toLocaleString("vi-VN");
 
+/** Kính pha màu (design.md § Kính → Trang Tổng quan): chanh đặc hơn vì là ô chính; ba ô pastel trong hơn. */
 const tints = {
-  lime: "bg-lime text-lime-foreground",
-  sky: "bg-tint-sky",
-  peach: "bg-tint-peach",
-  butter: "bg-tint-butter",
+  lime: "text-lime-foreground [--glass-tint:var(--lime)] [--glass-tint-mix:90%]",
+  sky: "[--glass-tint:var(--tint-sky)]",
+  peach: "[--glass-tint:var(--tint-peach)]",
+  butter: "[--glass-tint:var(--tint-butter)]",
 } as const;
 
-/** Một ô số liệu hôm nay (khối màu bento): nhãn + biểu tượng nhỏ, số lớn chữ hẹp chạy từ 0, dòng giải thích. */
+/** Một ô số liệu hôm nay (khối kính pha màu): nhãn + biểu tượng nhỏ, số lớn chữ hẹp chạy từ 0, dòng giải thích. */
 function Kpi({
   icon: Icon,
   label,
   value,
   format = plainNumber,
   hint,
-  title,
   tint,
 }: {
   icon: LucideIcon;
@@ -180,17 +194,17 @@ function Kpi({
   value: number;
   format?: (n: number) => string;
   hint: string;
-  title?: string;
   tint: keyof typeof tints;
 }) {
   return (
-    <div className={cn("flex min-h-36 flex-col justify-between gap-3 rounded-2xl p-4 sm:p-5", tints[tint])}>
+    <div className={cn("glass-tint @container flex min-h-36 min-w-0 flex-col justify-between gap-3 p-4 sm:p-5", tints[tint])}>
       <dt className="flex items-center justify-between gap-2 text-[13px] font-medium opacity-80">
         {label}
         <Icon className="size-4" aria-hidden />
       </dt>
       <div className="flex flex-col gap-1.5">
-        <dd className="num-display text-[34px] whitespace-nowrap xl:text-[40px]" title={title}>
+        {/* Tiền ghi đủ số; dài thì chữ tự nhỏ lại cho vừa ô. */}
+        <dd className="num-display whitespace-nowrap" style={{ fontSize: fitFontSize(format(value), 40) }}>
           <AnimatedNumber value={value} format={format} />
         </dd>
         <dd className="text-xs leading-snug opacity-75">{hint}</dd>

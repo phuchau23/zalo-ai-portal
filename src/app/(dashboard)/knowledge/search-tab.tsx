@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { motion } from "motion/react";
 import { Bot, CircleAlert, LoaderCircle, Search, SearchX, Trophy } from "lucide-react";
+import { useEntrance } from "@/components/common/glass";
 import { IconTile } from "@/components/common/icon-tile";
 import { EmptyState } from "@/components/common/states";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -12,13 +13,14 @@ import { Input } from "@/components/ui/input";
 import { call } from "@/lib/api/call";
 import { api, type KnowledgeSearchResult } from "@/lib/api/client";
 import { problemMessage, type ApiProblem } from "@/lib/api/problem";
-import { easeOut, fadeUp, stagger } from "@/lib/motion";
+import { easeOut, stagger } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
 const examples = ["giá massage đông y 60 phút", "chi nhánh Thủ Đức ở đâu", "đang cho con bú massage được không", "mấy giờ đóng cửa"];
 
 /** Gõ câu hỏi như khách hỏi → xem bot sẽ tìm thấy đoạn dữ liệu nào (bot dùng các đoạn này để trả lời ở M3). */
 export function SearchTab() {
+  const entrance = useEntrance();
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<KnowledgeSearchResult[] | null>(null);
   const [problem, setProblem] = useState<ApiProblem | null>(null);
@@ -110,7 +112,7 @@ export function SearchTab() {
             return (
               <motion.li
                 key={`${r.knowledgeItemId ?? r.documentId}-${i}`}
-                variants={fadeUp}
+                variants={entrance}
                 className={cn("surface flex gap-4 p-4", top && "border-primary/35 bg-accent/40 ring-1 ring-primary/15")}
               >
                 <span

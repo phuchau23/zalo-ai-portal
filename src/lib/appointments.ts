@@ -23,19 +23,37 @@ export function statusLabel(value: string): { label: string; variant: BadgeVaria
   return statusLabels[value as AppointmentStatus] ?? { label: value, variant: "outline" };
 }
 
-/** Lớp Tailwind (token màu) cho khối lịch theo trạng thái; không dùng mã màu trực tiếp. */
+/**
+ * Lớp Tailwind (token màu) cho khối lịch theo trạng thái (chủ dự án 2026-11-17: bỏ nền pha màu — thẻ trắng gọn, trạng thái đọc qua
+ * chấm + chữ). Đang làm nổi bằng viền đậm; đã xong lùi xuống nền xám nhạt; hủy / không đến gạch ngang.
+ */
 export const statusBlockClasses: Record<AppointmentStatus, string> = {
-  booked: "bg-muted text-foreground",
-  confirmed: "bg-primary/10 text-foreground",
-  arrived: "bg-chart-2/20 text-foreground",
-  in_progress: "bg-chart-2/20 text-foreground",
-  done: "bg-success/10 text-foreground",
-  no_show: "bg-destructive/10 text-muted-foreground line-through",
-  cancelled: "bg-destructive/10 text-muted-foreground line-through",
+  booked: "bg-card text-foreground",
+  confirmed: "bg-card text-foreground",
+  arrived: "bg-card text-foreground",
+  in_progress: "bg-card text-foreground ring-2 ring-foreground/80",
+  done: "bg-muted text-muted-foreground",
+  no_show: "bg-muted text-muted-foreground line-through",
+  cancelled: "bg-muted text-muted-foreground line-through",
 };
 
 export function statusBlockClass(value: string): string {
-  return statusBlockClasses[value as AppointmentStatus] ?? "bg-muted text-foreground";
+  return statusBlockClasses[value as AppointmentStatus] ?? "bg-card text-foreground";
+}
+
+/** Màu chấm trạng thái đi cùng nhãn chữ (không chỉ dựa vào màu: luôn có chữ hoặc aria-label). */
+export const statusDotClasses: Record<AppointmentStatus, string> = {
+  booked: "bg-muted-foreground/60",
+  confirmed: "bg-primary",
+  arrived: "bg-chart-2",
+  in_progress: "bg-success animate-pulse motion-reduce:animate-none",
+  done: "bg-success",
+  no_show: "bg-destructive",
+  cancelled: "bg-destructive",
+};
+
+export function statusDotClass(value: string): string {
+  return statusDotClasses[value as AppointmentStatus] ?? "bg-muted-foreground/60";
 }
 
 export const sourceLabels: Record<string, string> = {
@@ -383,4 +401,312 @@ export function splitByNow<T extends { startAt: string }>(appointments: T[], now
     .sort((a, b) => b.startAt.localeCompare(a.startAt))
     .slice(0, pastLimit);
   return { upcoming, past };
+}
+
+/** Chữ thường, bỏ dấu tiếng Việt (kể cả đ) để gõ "cham soc" tìm ra "Chăm sóc". */
+function foldSearch(text: string): string {
+  return text.normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/g, "d").replace(/Đ/g, "D").toLowerCase().trim();
+}
+
+/** Lọc dịch vụ/gói trong hộp đặt lịch theo tên: mọi từ gõ vào phải có trong tên (không phân biệt dấu, thứ tự). Rỗng → giữ nguyên. */
+export function filterByName<T extends { name: string }>(items: readonly T[], query: string): T[] {
+  const words = foldSearch(query).split(/\s+/).filter(Boolean);
+  if (words.length === 0) return [...items];
+  return items.filter((item) => {
+    const name = foldSearch(item.name);
+    return words.every((w) => name.includes(w));
+  });
+}
+
+/**
+ * Diễn giải `data` (JSON) của một dòng lịch sử lịch hẹn thành câu dễ đọc. Trước đây hiện nguyên "staff: null · start: 2026-…Z"
+ * (chủ dự án báo 2026-11-29). Khóa BE gửi: start, from, to, staff, source, reason, status, kind. Khóa lạ thì bỏ qua, không hiện thô.
+ */
+export function describeEventData(
+  data: string | null | undefined,
+  timeZone: string,
+  staffName: (id: string) => string | null | undefined,
+): string | null {
+  if (!data) return null;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(data);
+  } catch {
+    return null;
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
+  const d = parsed as Record<string, unknown>;
+  const text = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null);
+  const parts: string[] = [];
+
+  const start = text(d.start);
+  if (start) parts.push(`Hẹn ${formatDateTimeTz(start, timeZone)}`);
+  const from = text(d.from);
+  const to = text(d.to);
+  if (from && to) parts.push(`${formatDateTimeTz(from, timeZone)} → ${formatDateTimeTz(to, timeZone)}`);
+  if ("staff" in d) {
+    const id = text(d.staff);
+    parts.push(id ? `Nhân viên: ${staffName(id) ?? "nhân viên khác"}` : "Nhân viên: tự xếp");
+  }
+  const source = text(d.source);
+  if (source) parts.push(`Nguồn: ${sourceLabel(source)}`);
+  const status = text(d.status);
+  if (status) parts.push(`Trạng thái: ${statusLabel(status).label}`);
+  const kind = text(d.kind);
+  if (kind === "reminder1" || kind === "reminder2") parts.push(kind === "reminder1" ? "Nhắc lần 1" : "Nhắc lần 2");
+  const reason = text(d.reason);
+  if (reason) parts.push(`Lý do: ${reason}`);
+
+  return parts.length > 0 ? parts.join(" · ") : null;
+}
+
+/** Kỹ thuật viên làm được hết các dịch vụ đã chọn (không khai dịch vụ / chưa biết = làm được tất cả). */
+export function canDoAll(serviceIds: readonly string[] | null | undefined, selected: readonly string[]): boolean {
+  return !serviceIds || serviceIds.length === 0 || selected.every((id) => serviceIds.includes(id));
+}
+
+/**
+ * Lý do cụ thể khi không có giờ trống, thay cho câu chung "ngày này không còn giờ trống" (chủ dự án yêu cầu 2026-11-29):
+ * người được chọn không làm dịch vụ / chi nhánh chưa ai làm dịch vụ / người được chọn kín hoặc nghỉ. null = dùng câu chung.
+ */
+export function noSlotReason(
+  selected: readonly string[],
+  staffId: string | null,
+  branchStaff: readonly { id: string; displayName: string; serviceIds?: readonly string[] | null }[],
+): string | null {
+  if (selected.length === 0 || branchStaff.length === 0) return null;
+  if (staffId) {
+    const chosen = branchStaff.find((s) => s.id === staffId);
+    if (!chosen) return null;
+    return canDoAll(chosen.serviceIds, selected)
+      ? `${chosen.displayName} không còn giờ trống ngày này (kín lịch, nghỉ phép hoặc không có ca). Chọn ngày khác, người khác hoặc “Tự xếp”.`
+      : `${chosen.displayName} chưa làm dịch vụ đã chọn. Chọn người khác hoặc “Tự xếp”.`;
+  }
+
+  return null;
+}
+
+/**
+ * Không chỉ định ai mà hôm đó không kỹ thuật viên nào làm được (nghỉ, không ca, không làm dịch vụ) → vẫn đặt được nhưng lịch "chưa xếp người"
+ * (chủ dự án chốt 2026-11-29: DN chưa khai kỹ thuật viên vẫn đặt được). Trả câu nhắc khi chi nhánh CÓ kỹ thuật viên mà mọi giờ trống đều chưa có người.
+ */
+export function unassignedNote(groups: readonly SlotGroup[], staffId: string | null, branchStaffCount: number): string | null {
+  if (staffId || branchStaffCount === 0 || groups.length === 0) return null;
+  return groups.every((g) => g.staff.every((s) => !s.id))
+    ? "Hôm đó chưa có kỹ thuật viên nào làm được dịch vụ này (nghỉ, không có ca hoặc chưa khai dịch vụ làm được) — lịch sẽ để “Chưa xếp người”, xếp sau ở trang Lịch hẹn."
+    : null;
+}
+
+// ---------- Lịch định kỳ (liệu trình nhiều buổi) ----------
+//
+// Kiểu "quy tắc lặp + ngoại lệ" như lịch iCalendar / Google Calendar: quy tắc (chu kỳ + các thứ + ngày bắt đầu + tổng số buổi) sinh ra
+// danh sách buổi; từng buổi có thể dời hoặc bỏ riêng. Ngoại lệ gắn theo NGÀY GỐC quy tắc sinh ra (giống RECURRENCE-ID), nên đổi tổng
+// số buổi không làm lệch các buổi đã chỉnh. Buổi bị bỏ thì quy tắc sinh thêm buổi ở cuối để vẫn đủ tổng số buổi.
+// Lặp theo tuần: buổi đầu = ngày đầu tiên từ "ngày bắt đầu" rơi đúng một thứ đã chọn (không khóa thứ nào). Giao diện hiện chỉ dùng hằng tuần
+// (chủ dự án 2026-12-01: "đơn giản thôi"); 2 tuần một lần / hằng tháng vẫn còn ở đây, có test, bật lại giao diện khi cần.
+
+export type SeriesCycle = "weekly" | "biweekly" | "monthly";
+
+const cycleDays: Record<SeriesCycle, number> = { weekly: 7, biweekly: 14, monthly: 30 };
+
+/** Số ngày chu kỳ gửi BE (chỉ để lưu lại). */
+export function seriesCycleDays(cycle: SeriesCycle): number {
+  return cycleDays[cycle];
+}
+
+export const SERIES_MIN_SESSIONS = 2;
+
+/** Tối đa 24 buổi (chủ dự án chốt 2026-12-01); hằng tháng tối đa 12 vì BE chỉ nhận chuỗi trong vòng 1 năm. */
+export function seriesMaxSessions(cycle: SeriesCycle): number {
+  return cycle === "monthly" ? 12 : 24;
+}
+
+/** Thứ hiện trên các nút chọn, T2 → CN. */
+export const seriesWeekdayOrder = [1, 2, 3, 4, 5, 6, 0] as const;
+
+/** "T2, T4, T6" theo thứ tự T2 → CN. */
+export function weekdayList(weekdays: readonly number[], separator = ", "): string {
+  return seriesWeekdayOrder
+    .filter((d) => weekdays.includes(d))
+    .map((d) => dayNames[d])
+    .join(separator);
+}
+
+// ---- Sinh danh sách buổi ----
+
+/** Ngoại lệ của một buổi (khóa = ngày gốc quy tắc sinh ra): dời sang ngày/giờ khác, hoặc bỏ. */
+export type SeriesOverride = { date: string; time: string } | "removed";
+
+export type SeriesRow = {
+  /** Ngày gốc quy tắc sinh ra (khóa ngoại lệ). */
+  key: string;
+  date: string;
+  /** "" = chưa chọn giờ. */
+  time: string;
+  /** Đã dời so với quy tắc. */
+  edited: boolean;
+  /** Trùng ngày giờ với một buổi khác trong chuỗi. */
+  duplicate: boolean;
+};
+
+function daysBetween(from: string, to: string): number {
+  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
+}
+
+/** Ngày buổi đầu theo quy tắc: lặp theo tuần = ngày đầu tiên từ `startDate` rơi đúng thứ đã chọn; hằng tháng = `startDate`. */
+export function firstSeriesDate(startDate: string, weekdays: readonly number[], cycle: SeriesCycle): string | null {
+  if (cycle === "monthly") return startDate;
+  for (let i = 0; i < 7; i++) {
+    const date = addDays(startDate, i);
+    if (weekdays.includes(dayOfWeekOf(date))) return date;
+  }
+  return null; // chưa chọn thứ nào
+}
+
+/** Ngày các buổi theo quy tắc (chưa áp ngoại lệ). Dừng sau ~2 năm để không lặp vô hạn. */
+function* seriesRuleDates(startDate: string, weekdays: readonly number[], cycle: SeriesCycle): Generator<string> {
+  if (cycle === "monthly") {
+    const [y, m, d] = startDate.split("-").map(Number);
+    for (let k = 0; k < 25; k++) {
+      const month = m - 1 + k;
+      const year = y + Math.floor(month / 12);
+      const monthIndex = month % 12;
+      const lastDay = new Date(Date.UTC(year, monthIndex + 1, 0)).getUTCDate(); // 31/1 → 28/2 (hoặc 29/2)
+      yield `${year}-${pad(monthIndex + 1)}-${pad(Math.min(d, lastDay))}`;
+    }
+    return;
+  }
+  const first = firstSeriesDate(startDate, weekdays, cycle);
+  if (!first) return;
+  const everyWeeks = cycle === "biweekly" ? 2 : 1;
+  const offset = (dayOfWeekOf(first) + 6) % 7; // số ngày từ thứ hai của tuần buổi đầu → tuần chẵn/lẻ tính từ tuần buổi đầu
+  for (let i = 0; i <= 730; i++) {
+    const date = addDays(first, i);
+    if (Math.floor((i + offset) / 7) % everyWeeks === 0 && weekdays.includes(dayOfWeekOf(date))) yield date;
+  }
+}
+
+/**
+ * Danh sách buổi của chuỗi lịch: quy tắc + ngoại lệ, xếp theo ngày giờ thật. Buổi bị bỏ nằm trong `removed` (ngày gốc) và được bù
+ * bằng buổi kế tiếp của quy tắc. `time` = "" vẫn sinh được danh sách ngày (chưa chọn giờ).
+ */
+export function buildSeriesPlan({
+  startDate,
+  time,
+  weekdays,
+  cycle,
+  total,
+  overrides,
+}: {
+  startDate: string;
+  time: string;
+  weekdays: readonly number[];
+  cycle: SeriesCycle;
+  total: number;
+  overrides: Readonly<Record<string, SeriesOverride>>;
+}): { rows: SeriesRow[]; removed: string[] } {
+  const rows: SeriesRow[] = [];
+  const removed: string[] = [];
+  for (const key of seriesRuleDates(startDate, weekdays, cycle)) {
+    if (rows.length >= total) break;
+    const override = overrides[key];
+    if (override === "removed") {
+      removed.push(key);
+      continue;
+    }
+    const date = override?.date ?? key;
+    const at = override?.time ?? time;
+    rows.push({ key, date, time: at, edited: Boolean(override) && (date !== key || at !== time), duplicate: false });
+  }
+  rows.sort((a, b) => `${a.date}T${a.time}`.localeCompare(`${b.date}T${b.time}`));
+  const count = new Map<string, number>();
+  for (const row of rows) if (row.time) count.set(`${row.date}T${row.time}`, (count.get(`${row.date}T${row.time}`) ?? 0) + 1);
+  for (const row of rows) row.duplicate = (count.get(`${row.date}T${row.time}`) ?? 0) > 1;
+  return { rows, removed };
+}
+
+/** Câu đọc lại cho khách: "T4, T7 hằng tuần · 09:00 · 8 buổi · T4 03/12 → T7 26/12 (khoảng 4 tuần)". */
+export function seriesSentence(rows: readonly SeriesRow[], weekdays: readonly number[], cycle: SeriesCycle, time: string): string {
+  if (rows.length === 0) return "";
+  const first = rows[0].date;
+  const last = rows[rows.length - 1].date;
+  const rhythm =
+    cycle === "monthly" ? `Ngày ${rows[0].key.slice(8, 10)} hằng tháng` : `${weekdayList(weekdays)} ${cycle === "biweekly" ? "2 tuần một lần" : "hằng tuần"}`;
+  const length = cycle === "monthly" ? "" : ` (khoảng ${Math.max(1, Math.ceil((daysBetween(first, last) + 1) / 7))} tuần)`;
+  return [rhythm, time, `${rows.length} buổi`, `${formatDayShort(first)} → ${formatDayShort(last)}${length}`].filter(Boolean).join(" · ");
+}
+
+/** Buổi cuối cách buổi đầu quá 1 năm → BE từ chối. */
+export function seriesTooLong(rows: readonly SeriesRow[]): boolean {
+  if (rows.length < 2) return false;
+  return daysBetween(rows[0].date, rows[rows.length - 1].date) > 366;
+}
+
+export type SeriesRowStatus = "loading" | "free" | "busy" | "closed" | "error";
+
+/**
+ * Buổi có trống không, theo khung giờ trống của ngày đó (GET /appointments/availability): `undefined` = đang tải, `null` = lỗi.
+ * Chọn nhân viên → chỉ xét giờ người đó rảnh. Chỉ để tham khảo: khi đặt, BE kiểm tra lại từng buổi.
+ */
+export function seriesRowStatus(
+  slots: readonly { staffMemberId: string | null; startAt: string }[] | null | undefined,
+  staffId: string | null,
+  time: string,
+  timeZone: string,
+): SeriesRowStatus {
+  if (slots === undefined) return "loading";
+  if (slots === null) return "error";
+  const mine = staffId ? slots.filter((s) => s.staffMemberId === staffId) : slots;
+  if (mine.length === 0) return "closed";
+  return mine.some((s) => formatTime(s.startAt, timeZone) === time) ? "free" : "busy";
+}
+
+// ---------- Hàng chờ: khoảng thời gian khách muốn ----------
+//
+// Trước đây hai ô ngày-giờ "Muốn từ / Đến" chọn tới từng phút (12:33 PM) — chủ dự án thấy khó dùng (2026-12-01). Giờ: Ngày + Chờ trong
+// (chỉ ngày này / 3 ngày / 1 tuần / 2 tuần) + Khung giờ (cả ngày / sáng / chiều / tối, chỉ khi một ngày). BE so một khoảng liền mạch với chỗ
+// vừa trống, nên chờ nhiều ngày = giờ nào cũng được (không lọc theo buổi từng ngày).
+
+export type WaitlistPart = "all" | "morning" | "afternoon" | "evening";
+
+export const waitlistParts: { value: WaitlistPart; label: string; from: string; to: string }[] = [
+  { value: "all", label: "Cả ngày", from: "00:00", to: "23:59" },
+  { value: "morning", label: "Sáng", from: "08:00", to: "12:00" },
+  { value: "afternoon", label: "Chiều", from: "12:00", to: "17:00" },
+  { value: "evening", label: "Tối", from: "17:00", to: "21:00" },
+];
+
+export type WaitlistSpan = "1" | "3" | "7" | "14";
+
+export const waitlistSpans: { value: WaitlistSpan; label: string }[] = [
+  { value: "1", label: "Chỉ ngày này" },
+  { value: "3", label: "3 ngày" },
+  { value: "7", label: "1 tuần" },
+  { value: "14", label: "2 tuần" },
+];
+
+/** Khoảng "yyyy-MM-ddTHH:mm" (giờ doanh nghiệp) gửi BE. */
+export function waitlistWindow(date: string, span: WaitlistSpan, part: WaitlistPart): { from: string; to: string } {
+  const days = Number(span);
+  if (days > 1) return { from: `${date}T00:00`, to: `${addDays(date, days - 1)}T23:59` };
+  const p = waitlistParts.find((x) => x.value === part) ?? waitlistParts[0];
+  return { from: `${date}T${p.from}`, to: `${date}T${p.to}` };
+}
+
+/** "Chiều T4 02/12 (12:00–17:00)" · "Cả ngày T4 02/12" · "Từ T4 02/12 đến T3 08/12, giờ nào cũng được". */
+export function waitlistSummary(date: string, span: WaitlistSpan, part: WaitlistPart): string {
+  const days = Number(span);
+  if (days > 1) return `Từ ${formatDayShort(date)} đến ${formatDayShort(addDays(date, days - 1))}, giờ nào cũng được`;
+  const p = waitlistParts.find((x) => x.value === part) ?? waitlistParts[0];
+  return p.value === "all" ? `Cả ngày ${formatDayShort(date)}` : `${p.label} ${formatDayShort(date)} (${p.from}–${p.to})`;
+}
+
+/**
+ * Link mở đúng một lịch trên trang Lịch hẹn: đúng ngày, đúng chi nhánh, cuộn tới + nháy sáng ô lịch (?focus=). Lịch đã hủy → bật sẵn
+ * "hiện lịch đã hủy" để ô lịch có mặt trên lưới.
+ */
+export function appointmentHref(appointment: { id: string; startAt: string; branchId: string; status: string }, timeZone: string): string {
+  const query = new URLSearchParams({ date: dateKeyOf(appointment.startAt, timeZone), focus: appointment.id, branch: appointment.branchId });
+  if (appointment.status === "cancelled") query.set("cancelled", "1");
+  return `/appointments?${query}`;
 }

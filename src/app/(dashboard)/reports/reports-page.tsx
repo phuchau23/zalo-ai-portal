@@ -4,6 +4,7 @@ import { useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { motion } from "motion/react";
 import { BarChart3, Building2, Lock, Store } from "lucide-react";
+import { glassControl } from "@/components/common/glass";
 import { LinkTabs } from "@/components/common/link-tabs";
 import { PageHeader } from "@/components/common/page-header";
 import { PeriodPicker } from "@/components/common/period-picker";
@@ -13,9 +14,10 @@ import { useSession } from "@/components/session/session-provider";
 import { call } from "@/lib/api/call";
 import { api } from "@/lib/api/client";
 import { hasPermission } from "@/lib/crm";
-import { fadeUp } from "@/lib/motion";
+import { riseIn } from "@/lib/motion";
 import { suggestedGroupBy } from "@/lib/reports";
 import { useApiData } from "@/lib/use-api-data";
+import { cn } from "@/lib/utils";
 import { AiTab } from "./ai-tab";
 import { AskBar } from "./ask-bar";
 import { CustomersTab } from "./customers-tab";
@@ -88,7 +90,7 @@ export function ReportsPage() {
           <>
             {(branches.data?.length ?? 0) > 1 && (
               <Select value={current.branchId ?? ALL} onValueChange={(v) => go({ branchId: v === ALL ? null : v })}>
-                <SelectTrigger className="h-11 w-full min-w-44 rounded-xl bg-card shadow-card sm:h-10 sm:w-auto" aria-label="Chi nhánh">
+                <SelectTrigger className={cn("h-11 w-full min-w-44 rounded-2xl sm:h-10 sm:w-auto", glassControl)} aria-label="Chi nhánh">
                   <Store className="text-primary" aria-hidden />
                   <SelectValue />
                 </SelectTrigger>
@@ -144,7 +146,7 @@ export function ReportsPage() {
       />
       <div className="flex flex-col gap-5">
         <LinkTabs label="Các báo cáo" tabs={tabs.map((t) => ({ href: hrefFor(t.value), label: t.label, icon: t.icon, active: t.value === tab }))} />
-        <motion.div key={tab} variants={fadeUp} initial="hidden" animate="show">
+        <motion.div key={tab} variants={riseIn} initial="hidden" animate="show">
           {tab === "overview" && <OverviewTab {...props} />}
           {tab === "revenue" && <RevenueTab {...props} />}
           {tab === "customers" && <CustomersTab {...props} />}

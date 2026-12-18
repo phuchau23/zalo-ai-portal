@@ -1,17 +1,18 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, Fragment } from "react";
 import { Bot, Plus } from "lucide-react";
 import { PersonAvatar } from "@/components/common/person-avatar";
-import { Badge } from "@/components/ui/badge";
 import type { Appointment, StaffMember } from "@/lib/api/client";
 import {
   formatTime,
+  formatTimeRange,
   gridSlots,
   layoutBlocks,
   minutesToHHmm,
   serviceNames,
   statusBlockClass,
+  statusDotClass,
   statusLabel,
   type GridRange,
 } from "@/lib/appointments";
@@ -35,6 +36,7 @@ export function DayView({
   slotMinutes,
   timeZone,
   nowMinutes,
+  focusId,
   onSelect,
   onCreateAt,
 }: {
@@ -46,6 +48,8 @@ export function DayView({
   timeZone: string;
   /** Phút kể từ 0h nếu đang xem hôm nay (để kẻ vạch giờ hiện tại); null = ngày khác. */
   nowMinutes: number | null;
+  /** Lịch vừa được nhảy tới (?focus=) → nháy sáng. */
+  focusId?: string | null;
   onSelect: (id: string) => void;
   onCreateAt: (staffMemberId: string | null, time: string) => void;
 }) {
@@ -105,11 +109,6 @@ export function DayView({
                   <span className="truncate text-sm font-semibold">{c.name}</span>
                   <span className="text-[11px] text-muted-foreground">{unassigned ? "Chưa có người làm" : count > 0 ? `${count} lịch hôm nay` : "Còn trống"}</span>
                 </span>
-                {count > 0 && (
-                  <span className="tabular inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 px-1.5 text-[11px] font-semibold text-primary">
-                    {count}
-                  </span>
-                )}
               </div>
             );
           })}
@@ -172,42 +171,65 @@ export function DayView({
                   if (!a) return null;
                   const status = statusLabel(a.status);
                   const color = c.color ?? staff.find((s) => s.id === a.staffMemberId)?.color ?? null;
-                  // Khối đủ cao (≥ ~1 giờ) mới hiện thêm dòng dịch vụ; tên dịch vụ luôn có trong aria-label.
-                  const tall = (b.height / 100) * totalPx >= 60;
+                  // Thẻ theo chiều cao (giờ hai dòng cần ~52px): thấp hơn → một dòng (giờ · tên · chấm), lịch 30–40 phút không bị cắt
+                  // tên; ≥ ~72px (khoảng 1 giờ) mới thêm dòng dịch vụ. Đủ chữ luôn có trong aria-label.
+                  const px = (b.height / 100) * totalPx;
+                  const compact = px < 52;
+                  const tall = px >= 72;
+                  const bot = a.source === "bot";
                   return (
+                    <Fragment key={a.id}>
                     <button
-                      key={a.id}
                       type="button"
+                      data-appointment-id={a.id}
                       onClick={() => onSelect(a.id)}
-                      aria-label={`${formatTime(a.startAt, timeZone)} ${a.contactName}, ${serviceNames(a.items)}, ${status.label}`}
+                      aria-label={`${formatTimeRange(a.startAt, a.endAt, timeZone)} ${a.contactName}, ${serviceNames(a.items)}, ${status.label}${bot ? ", bot đặt" : ""}`}
                       className={cn(
-                        "absolute inset-x-1.5 z-10 flex cursor-pointer flex-col gap-0.5 overflow-hidden rounded-lg py-1 pr-1.5 pl-3 text-left text-xs shadow-card ring-1 ring-foreground/[0.06] transition-[box-shadow,transform] duration-200 hover:z-20 hover:-translate-y-px hover:shadow-card-hover motion-reduce:hover:translate-y-0",
+                        // Thẻ trắng gọn, viền mảnh; trạng thái là chấm + chữ (chủ dự án 2026-11-17: bỏ nền pha màu, bỏ nhãn tí hon).
+                        "absolute inset-x-1.5 z-10 flex cursor-pointer flex-col overflow-hidden rounded-lg border border-border py-1.5 pr-2 pl-3.5 text-left text-xs shadow-xs transition-[box-shadow,transform] duration-200 hover:z-20 hover:-translate-y-px hover:shadow-card-hover motion-reduce:hover:translate-y-0",
                         "animate-in fade-in-0 zoom-in-95 duration-300 motion-reduce:animate-none",
                         "focus-visible:z-20 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
+                        compact && "justify-center py-0",
                         statusBlockClass(a.status),
                       )}
-                      style={{ top: `calc(${b.top}% + 1px)`, height: `calc(${b.height}% - 2px)` }}
+                      style={{ top: `calc(${b.top}% + 2px)`, height: `calc(${b.height}% - 4px)` }}
                     >
                       <span
-                        className={cn("absolute inset-y-1 left-1 w-1 rounded-full", !color && statusAccent(a.status))}
+                        className={cn("absolute inset-y-1.5 left-1.5 w-[3px] rounded-full", !color && statusAccent(a.status))}
                         // Màu riêng của nhân viên do BE lưu (#rrggbb); không phải màu giao diện.
                         style={color ? { backgroundColor: color } : undefined}
                         aria-hidden
                       />
-                      <span className="flex items-center gap-1">
-                        <span className="tabular font-semibold">{formatTime(a.startAt, timeZone)}</span>
-                        {a.source === "bot" && (
-                          <span className="inline-flex size-4 shrink-0 items-center justify-center rounded-full bg-ai text-white" aria-label="Bot đặt">
-                            <Bot className="size-2.5" aria-hidden />
+                      {compact ? (
+                        <span className="flex min-w-0 items-center gap-1.5">
+                          <span className="tabular shrink-0 font-semibold">{formatTime(a.startAt, timeZone)}</span>
+                          <span className="min-w-0 truncate">{a.contactName}</span>
+                          <span className={cn("ml-auto size-1.5 shrink-0 rounded-full", statusDotClass(a.status))} aria-hidden />
+                        </span>
+                      ) : (
+                        <>
+                          <span className="flex min-w-0 items-center gap-1.5">
+                            <span className="tabular shrink-0 text-[11.5px] font-semibold">{formatTimeRange(a.startAt, a.endAt, timeZone)}</span>
+                            {bot && <Bot className="size-3 shrink-0 text-muted-foreground" aria-hidden />}
+                            <span className="ml-auto inline-flex min-w-0 items-center gap-1 text-[11px] text-muted-foreground">
+                              <span className={cn("size-1.5 shrink-0 rounded-full", statusDotClass(a.status))} aria-hidden />
+                              <span className="truncate">{status.label}</span>
+                            </span>
                           </span>
-                        )}
-                        <Badge variant={status.variant} className="ml-auto h-4 px-1.5 text-[0.6rem] no-underline">
-                          {status.label}
-                        </Badge>
-                      </span>
-                      <span className="truncate font-semibold">{a.contactName}</span>
-                      {tall && <span className="truncate text-muted-foreground">{serviceNames(a.items)}</span>}
+                          <span className="mt-0.5 truncate text-[13px] leading-snug font-semibold">{a.contactName}</span>
+                          {tall && <span className="truncate text-muted-foreground">{serviceNames(a.items)}</span>}
+                        </>
+                      )}
                     </button>
+                    {/* Nháy sáng trên một lớp phủ cùng vị trí, không đặt lên chính nút: tránh đè hiệu ứng hiện ra của ô lịch rồi chạy lại khi gỡ. */}
+                    {focusId === a.id && (
+                      <span
+                        aria-hidden
+                        className="appt-focus pointer-events-none absolute inset-x-1.5 rounded-lg"
+                        style={{ top: `calc(${b.top}% + 2px)`, height: `calc(${b.height}% - 4px)` }}
+                      />
+                    )}
+                    </Fragment>
                   );
                 })}
               </div>

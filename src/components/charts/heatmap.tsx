@@ -91,31 +91,34 @@ export function Heatmap({ cells, label }: { cells: { day: number; hour: number; 
         Nhiều
       </div>
 
-      <table className="sr-only">
-        <caption>
-          {label}. {peak ? `Đông nhất: ${weekdayLong[peak.day]} ${peak.hour} giờ, ${peak.value} lịch hẹn.` : "Chưa có lịch hẹn."}
-        </caption>
-        <thead>
-          <tr>
-            <th scope="col">Thứ</th>
-            {grid.hours.map((h) => (
-              <th key={h} scope="col">
-                {h} giờ
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {grid.rows.map((row) => (
-            <tr key={row.day}>
-              <th scope="row">{weekdayLong[row.day]}</th>
-              {row.values.map((v, i) => (
-                <td key={i}>{v}</td>
+      {/* Bảng ẩn cho trình đọc màn hình. Bọc trong div: thẻ <table> không co về 1px như sr-only nên vẫn đẩy trang rộng ra trên điện thoại. */}
+      <div className="sr-only">
+        <table>
+          <caption>
+            {label}. {peak ? `Đông nhất: ${weekdayLong[peak.day]} ${peak.hour} giờ, ${peak.value} lịch hẹn.` : "Chưa có lịch hẹn."}
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">Thứ</th>
+              {grid.hours.map((h) => (
+                <th key={h} scope="col">
+                  {h} giờ
+                </th>
               ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {grid.rows.map((row) => (
+              <tr key={row.day}>
+                <th scope="row">{weekdayLong[row.day]}</th>
+                {row.values.map((v, i) => (
+                  <td key={i}>{v}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }

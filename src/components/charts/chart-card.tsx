@@ -1,6 +1,7 @@
 import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { BarChart3 } from "lucide-react";
+import { useGlass } from "@/components/common/glass";
 import { IconTile, type Tone } from "@/components/common/icon-tile";
 import { cn } from "@/lib/utils";
 
@@ -37,8 +38,10 @@ export function ChartCard({
   bodyClassName?: string;
   children?: ReactNode;
 }) {
+  // Trang bằng kính (useGlass) thì thẻ là tấm kính trắng; trang khác giữ thẻ đặc.
+  const glass = useGlass();
   return (
-    <section className={cn("surface flex min-w-0 flex-col rounded-2xl", className)} aria-label={title}>
+    <section className={cn(glass ? "glass-card" : "surface rounded-2xl", "flex min-w-0 flex-col", className)} aria-label={title}>
       <header className="flex items-start justify-between gap-3 px-5 pt-5">
         <div className="flex min-w-0 items-start gap-3">
           {icon && <IconTile icon={icon} tone={tone} size="sm" className="mt-0.5" />}
@@ -50,9 +53,9 @@ export function ChartCard({
         {actions && <div className="flex shrink-0 items-center gap-1.5">{actions}</div>}
       </header>
       <div className={cn("flex-1 px-5 pt-4 pb-5", bodyClassName)}>
-        {loading ? <ChartSkeleton kind={skeleton} /> : empty ? <ChartEmpty hint={emptyHint} /> : children}
+        {loading ? <ChartSkeleton kind={skeleton} /> : empty ? <ChartEmpty hint={emptyHint} glass={glass} /> : children}
       </div>
-      {footer && !loading && <footer className="border-t px-5 py-3 text-xs text-muted-foreground">{footer}</footer>}
+      {footer && !loading && <footer className={cn("border-t px-5 py-3 text-xs text-muted-foreground", glass && "border-foreground/8")}>{footer}</footer>}
     </section>
   );
 }
@@ -87,9 +90,14 @@ function ChartSkeleton({ kind }: { kind: "chart" | "list" | "ring" }) {
   );
 }
 
-function ChartEmpty({ hint }: { hint?: string }) {
+function ChartEmpty({ hint, glass }: { hint?: string; glass: boolean }) {
   return (
-    <div className="flex h-full min-h-40 flex-col items-center justify-center gap-2 rounded-xl border border-dashed bg-muted/25 px-6 py-8 text-center">
+    <div
+      className={cn(
+        "flex h-full min-h-40 flex-col items-center justify-center gap-2 rounded-xl border border-dashed bg-muted/25 px-6 py-8 text-center",
+        glass && "rounded-2xl border-foreground/15 bg-card-base/35",
+      )}
+    >
       <BarChart3 className="size-5 text-muted-foreground" aria-hidden />
       <p className="text-sm font-medium">Chưa có số liệu</p>
       {hint && <p className="max-w-xs text-xs text-pretty text-muted-foreground">{hint}</p>}

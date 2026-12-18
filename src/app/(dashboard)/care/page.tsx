@@ -21,6 +21,9 @@ export default function Page() {
               Thẻ <strong>Cần nhân viên liên hệ</strong>: đọc lý do, sửa tin nháp rồi bấm <strong>Nhắn ngay</strong>, hoặc gọi điện; xong thì chọn kết quả.
             </li>
             <li>
+              <strong>Cần gọi điện</strong>: người bot nhắn qua Zalo cá nhân mà 24 giờ chưa trả lời, khách từng tư vấn rồi im 14 ngày (đứng đầu), hoặc số không có Zalo. Bấm số để gọi, xong chọn Quan tâm / Không quan tâm / Không nghe máy. 30 ngày không ai xử lý thì tự lưu trữ.
+            </li>
+            <li>
               Đặt giờ chăm sóc trong <strong>Nhật ký chăm sóc</strong> ở hồ sơ khách; đổi cách bot chăm sóc ở <strong>Thiết lập trợ lý → Chăm sóc chủ động</strong>.
             </li>
           </ul>

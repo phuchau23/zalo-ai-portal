@@ -3,7 +3,8 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { motion } from "motion/react";
 import { ChevronDown, CircleAlert, LoaderCircle, PackageCheck, PackagePlus, Plus } from "lucide-react";
-import { Field } from "@/components/common/field";
+import { Field, FieldAction } from "@/components/common/field";
+import { useEntrance } from "@/components/common/glass";
 import { IconTile } from "@/components/common/icon-tile";
 import { SectionHeader } from "@/components/common/page-header";
 import { EmptyState, ErrorState, LoadingRows } from "@/components/common/states";
@@ -11,7 +12,8 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { WideDialogBody, WideDialogContent, WideDialogFooter, WideDialogHeader, WideDialogSection } from "@/components/common/wide-dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -22,7 +24,7 @@ import { problemMessage, type ApiProblem } from "@/lib/api/problem";
 import { emptyToNull } from "@/lib/crm";
 import { formatDateTime, formatMoney } from "@/lib/format";
 import { purchaseStatusOf, purchaseTotal } from "@/lib/inventory";
-import { fadeUp, stagger } from "@/lib/motion";
+import { stagger } from "@/lib/motion";
 import { formatQty } from "@/lib/sales";
 import { useApiData } from "@/lib/use-api-data";
 import { cn } from "@/lib/utils";
@@ -33,6 +35,7 @@ const NONE = "__none__";
 
 /** Phiếu nhập hàng của chi nhánh: danh sách (mở rộng xem dòng), tạo phiếu, nhận / hủy phiếu nháp. */
 export function PurchasesSection({ ctx }: { ctx: InventoryContext }) {
+  const entrance = useEntrance();
   const { branchId, canEdit, version, onChanged } = ctx;
   const { data, problem, reload } = useApiData(() => call(() => api.GET("/inventory/purchase-orders", { params: { query: { branchId, limit: 100 } } })));
   const suppliers = useApiData(() => call(() => api.GET("/inventory/suppliers")));
@@ -104,7 +107,7 @@ export function PurchasesSection({ ctx }: { ctx: InventoryContext }) {
             return (
               <motion.li
                 key={po.id}
-                variants={fadeUp}
+                variants={entrance}
                 className={cn("flex flex-col overflow-hidden rounded-2xl border bg-card shadow-card transition-shadow", expanded && "shadow-card-hover", po.status === "cancelled" && "opacity-70")}
               >
                 <div className="flex flex-col gap-3 p-3 sm:flex-row sm:items-center sm:px-4">
@@ -236,78 +239,93 @@ function PurchaseDialog({
 
   return (
     <Dialog open onOpenChange={(o) => !o && !saving && onClose()}>
-      <DialogContent className="max-h-[calc(100svh-2rem)] overflow-y-auto sm:max-w-2xl">
-        <DialogHeader className="flex-row items-center gap-3 text-left">
-          <IconTile icon={PackagePlus} variant="solid" size="md" />
-          <div className="flex min-w-0 flex-col gap-1">
-            <DialogTitle>Tạo phiếu nhập</DialogTitle>
-            <DialogDescription>Giá vốn bình quân của sản phẩm được tính lại khi nhận hàng.</DialogDescription>
-          </div>
-        </DialogHeader>
-        <form noValidate onSubmit={(e) => void submit(e)} className="flex flex-col gap-5">
-          {problem && !Object.keys(errors).length && (
-            <Alert variant="destructive">
-              <CircleAlert aria-hidden />
-              <AlertDescription>{problemMessage(problem)}</AlertDescription>
-            </Alert>
-          )}
-
-          <div className="flex flex-col gap-2">
-            <div className="flex items-end gap-2">
-              <Field id="po-supplier" label="Nhà cung cấp" error={errors.supplierId} className="min-w-0 flex-1">
-                <Select value={supplierId} onValueChange={setSupplierId} disabled={saving}>
-                  <SelectTrigger id="po-supplier" className="h-11 w-full sm:h-9">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value={NONE}>Không ghi</SelectItem>
-                    {suppliers
-                      .filter((s) => s.isActive || s.id === supplierId)
-                      .map((s) => (
-                        <SelectItem key={s.id} value={s.id}>
-                          {s.name}
-                        </SelectItem>
-                      ))}
-                  </SelectContent>
-                </Select>
-              </Field>
-              <Button type="button" variant="outline" className="h-11 sm:h-9" disabled={saving} onClick={() => setAddingSupplier((v) => !v)}>
-                <Plus aria-hidden />
-                Thêm NCC
-              </Button>
+      {/* Máy tính: cột trái hẹp (nhà cung cấp, ghi chú, nhận hàng ngay) · cột phải rộng là các dòng sản phẩm (tự cuộn khi dài);
+          tổng phiếu + nút lưu ở chân hộp đứng yên (chủ dự án yêu cầu 2026-11-29: hộp dọc phải cuộn → xấu).
+          Lưới 3 hàng (auto, auto, 1fr) + cột dòng trải cả 3 hàng: phần cao dư của danh sách dồn vào hàng 1fr, nên ghi chú nằm sát
+          ngay dưới nhà cung cấp mà thứ tự trên điện thoại vẫn là NCC → sản phẩm → ghi chú. Điện thoại: sheet một cột. */}
+      <WideDialogContent size="xl">
+        <WideDialogHeader>
+          <div className="flex items-center gap-3">
+            <IconTile icon={PackagePlus} variant="solid" size="md" />
+            <div className="flex min-w-0 flex-col gap-1">
+              <DialogTitle className="text-lg font-semibold">Tạo phiếu nhập</DialogTitle>
+              <DialogDescription className="text-pretty">Giá vốn bình quân của sản phẩm được tính lại khi nhận hàng.</DialogDescription>
             </div>
-            {addingSupplier && (
-              <SupplierForm
-                onAdded={(s) => {
-                  setAddingSupplier(false);
-                  onSupplierAdded();
-                  setSupplierId(s.id);
-                }}
-                onCancel={() => setAddingSupplier(false)}
-              />
+          </div>
+        </WideDialogHeader>
+        <form noValidate onSubmit={(e) => void submit(e)} className="flex min-h-0 flex-1 flex-col">
+          <WideDialogBody className="grid content-start gap-x-8 gap-y-6 lg:grid-cols-[minmax(16rem,1fr)_minmax(0,2.3fr)] lg:grid-rows-[auto_auto_1fr]">
+            {problem && !Object.keys(errors).length && (
+              <Alert variant="destructive" className="lg:col-span-full">
+                <CircleAlert aria-hidden />
+                <AlertDescription>{problemMessage(problem)}</AlertDescription>
+              </Alert>
             )}
-          </div>
 
-          <ProductLinesEditor idPrefix="po" products={products} lines={lines} onChange={setLines} withCost disabled={saving} errors={errors} hint={(id) => stockHint(levels.data, id)} />
+            <WideDialogSection className="gap-2 lg:col-start-1">
+              <div className="flex items-start gap-2">
+                <Field id="po-supplier" label="Nhà cung cấp" error={errors.supplierId} className="min-w-0 flex-1">
+                  <Select value={supplierId} onValueChange={setSupplierId} disabled={saving}>
+                    <SelectTrigger id="po-supplier" className="h-11 w-full sm:h-9">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value={NONE}>Không ghi</SelectItem>
+                      {suppliers
+                        .filter((s) => s.isActive || s.id === supplierId)
+                        .map((s) => (
+                          <SelectItem key={s.id} value={s.id}>
+                            {s.name}
+                          </SelectItem>
+                        ))}
+                    </SelectContent>
+                  </Select>
+                </Field>
+                <FieldAction spacer="block">
+                  <Button type="button" variant="outline" className="h-11 sm:h-9" disabled={saving} onClick={() => setAddingSupplier((v) => !v)}>
+                    <Plus aria-hidden />
+                    Thêm NCC
+                  </Button>
+                </FieldAction>
+              </div>
+              {addingSupplier && (
+                <SupplierForm
+                  onAdded={(s) => {
+                    setAddingSupplier(false);
+                    onSupplierAdded();
+                    setSupplierId(s.id);
+                  }}
+                  onCancel={() => setAddingSupplier(false)}
+                />
+              )}
+            </WideDialogSection>
 
-          <Field id="po-note" label="Ghi chú" error={errors.note}>
-            <Textarea id="po-note" rows={2} maxLength={500} value={note} disabled={saving} onChange={(e) => setNote(e.target.value)} placeholder="Số hóa đơn NCC, điều kiện thanh toán..." />
-          </Field>
+            <WideDialogSection className="lg:col-start-2 lg:row-span-3 lg:[&_fieldset>ul]:scrollbar-thin lg:[&_fieldset>ul]:max-h-[max(14rem,calc(100svh-20rem))] lg:[&_fieldset>ul]:overflow-y-auto">
+              <ProductLinesEditor idPrefix="po" products={products} lines={lines} onChange={setLines} withCost disabled={saving} errors={errors} hint={(id) => stockHint(levels.data, id)} />
+            </WideDialogSection>
 
-          <div className="flex flex-col gap-3 rounded-2xl border bg-muted/30 p-3 sm:flex-row sm:items-center sm:justify-between">
-            <Label htmlFor="po-receive" className="flex min-h-11 cursor-pointer items-center gap-2 text-sm font-normal sm:min-h-9">
-              <Checkbox id="po-receive" checked={receiveNow} disabled={saving} onCheckedChange={(v) => setReceiveNow(v === true)} />
-              <span className="flex flex-col">
-                <span className="font-medium">Nhận hàng ngay</span>
-                <span className="text-xs text-muted-foreground">Bỏ chọn để lưu nháp, nhận sau khi hàng về.</span>
-              </span>
-            </Label>
-            <p className="flex items-baseline gap-2 text-sm text-muted-foreground">
-              Tổng phiếu <span className="tabular text-xl font-bold text-foreground">{formatMoney(total)}</span>
-            </p>
-          </div>
+            <WideDialogSection className="lg:col-start-1">
+              <Field id="po-note" label="Ghi chú" error={errors.note}>
+                <Textarea id="po-note" rows={3} maxLength={500} value={note} disabled={saving} onChange={(e) => setNote(e.target.value)} placeholder="Số hóa đơn NCC, điều kiện thanh toán..." />
+              </Field>
 
-          <DialogFooter>
+              <Label htmlFor="po-receive" className="flex min-h-11 cursor-pointer items-center gap-2 rounded-2xl border bg-muted/30 p-3 text-sm font-normal">
+                <Checkbox id="po-receive" checked={receiveNow} disabled={saving} onCheckedChange={(v) => setReceiveNow(v === true)} />
+                <span className="flex flex-col">
+                  <span className="font-medium">Nhận hàng ngay</span>
+                  <span className="text-xs text-muted-foreground">Bỏ chọn để lưu nháp, nhận sau khi hàng về.</span>
+                </span>
+              </Label>
+            </WideDialogSection>
+          </WideDialogBody>
+
+          <WideDialogFooter
+            note={
+              <p className="flex items-baseline gap-2 text-sm text-muted-foreground">
+                Tổng phiếu <span className="tabular text-xl font-bold text-foreground">{formatMoney(total)}</span>
+              </p>
+            }
+          >
             <Button type="button" variant="outline" className="h-11 sm:h-9" disabled={saving} onClick={onClose}>
               Hủy
             </Button>
@@ -315,9 +333,9 @@ function PurchaseDialog({
               {saving && <LoaderCircle className="animate-spin motion-reduce:animate-none" aria-hidden />}
               {saving ? "Đang lưu..." : receiveNow ? "Nhập kho" : "Lưu nháp"}
             </Button>
-          </DialogFooter>
+          </WideDialogFooter>
         </form>
-      </DialogContent>
+      </WideDialogContent>
     </Dialog>
   );
 }
@@ -340,7 +358,8 @@ function SupplierForm({ onAdded, onCancel }: { onAdded: (s: Supplier) => void; o
 
   return (
     <div className="flex flex-col gap-3 rounded-2xl border bg-muted/30 p-3">
-      <div className="grid gap-3 sm:grid-cols-2">
+      {/* Máy tính: form nằm trong cột trái hẹp của hộp phiếu nhập → xếp một cột. */}
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
         <Field id="sup-name" label="Tên nhà cung cấp" error={errors.name}>
           <Input id="sup-name" value={name} maxLength={200} required disabled={saving} onChange={(e) => setName(e.target.value)} aria-invalid={Boolean(errors.name)} className="h-11 sm:h-9" />
         </Field>

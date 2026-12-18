@@ -23,7 +23,7 @@ import { InvoiceStatusBadge, invoiceStatusLook } from "@/components/common/statu
 import { PersonAvatar } from "@/components/common/person-avatar";
 import { EmptyState, ErrorState, LoadingRows } from "@/components/common/states";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { DateInput } from "@/components/ui/date-input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -52,7 +52,8 @@ const ALL = "__all__";
  * Bán hàng: hóa đơn (lập, thu tiền), ca thu ngân, voucher. Chi nhánh chọn chung cho các tab.
  * `openNew` (?new=1, nút "Tạo hóa đơn" ở Tổng quan): mở sẵn hộp lập hóa đơn khi đã biết chi nhánh.
  */
-export function SalesPage({ initialTab, openNew = false }: { initialTab: SalesTab; openNew?: boolean }) {
+/** `openInvoiceId` (đường dẫn `/sales?invoice=<id>`, vd nút Thu tiếp ở trang Gói liệu trình): mở sẵn hộp hóa đơn đó. */
+export function SalesPage({ initialTab, openNew = false, openInvoiceId }: { initialTab: SalesTab; openNew?: boolean; openInvoiceId?: string }) {
   const router = useRouter();
   const { me } = useSession();
   const canEditVouchers = hasPermission(me.currentTenant, "manage_catalog");
@@ -61,7 +62,7 @@ export function SalesPage({ initialTab, openNew = false }: { initialTab: SalesTa
   const branchList: Branch[] = useMemo(() => branches.data ?? [], [branches.data]);
   const [selectedBranch, setSelectedBranch] = useState("");
   const [creating, setCreating] = useState(openNew);
-  const [detailId, setDetailId] = useState<string | null>(null);
+  const [detailId, setDetailId] = useState<string | null>(openInvoiceId ?? null);
   const [version, setVersion] = useState(0);
 
   const branchId = useMemo(() => {
@@ -120,7 +121,8 @@ export function SalesPage({ initialTab, openNew = false }: { initialTab: SalesTa
               <TabsList variant="pill">
                 {salesTabs.map((t) => (
                   <TabsTrigger key={t.value} value={t.value}>
-                    <t.icon aria-hidden />
+                    {/* Điện thoại: bỏ biểu tượng để cả ba tab vừa một hàng (không bị cắt ở mép). */}
+                    <t.icon aria-hidden className="max-sm:hidden" />
                     {t.label}
                   </TabsTrigger>
                 ))}
@@ -166,7 +168,17 @@ export function SalesPage({ initialTab, openNew = false }: { initialTab: SalesTa
           }}
         />
       )}
-      {detailId && <InvoiceDetailDialog invoiceId={detailId} onClose={() => setDetailId(null)} onChanged={() => setVersion((v) => v + 1)} />}
+      {detailId && (
+        <InvoiceDetailDialog
+          invoiceId={detailId}
+          onClose={() => {
+            setDetailId(null);
+            // Mở từ đường dẫn ?invoice= → bỏ khỏi địa chỉ để tải lại trang không mở lại hộp.
+            if (openInvoiceId) router.replace(`/sales?tab=${tab}`, { scroll: false });
+          }}
+          onChanged={() => setVersion((v) => v + 1)}
+        />
+      )}
     </div>
   );
 }
@@ -221,17 +233,16 @@ function InvoicesTab({
       filters={
         <>
           <FilterSection label="Từ ngày" htmlFor="inv-from">
-            <Input
+            <DateInput
               id="inv-from"
-              type="date"
               value={range.from}
               max={range.to}
-              onChange={(e) => setRange((r) => ({ ...r, from: e.target.value }))}
+              onChange={(value) => setRange((r) => ({ ...r, from: value }))}
               className="h-11 w-full sm:h-9"
             />
           </FilterSection>
           <FilterSection label="Đến ngày" htmlFor="inv-to">
-            <Input id="inv-to" type="date" value={range.to} min={range.from} onChange={(e) => setRange((r) => ({ ...r, to: e.target.value }))} className="h-11 w-full sm:h-9" />
+            <DateInput id="inv-to" value={range.to} min={range.from} onChange={(value) => setRange((r) => ({ ...r, to: value }))} className="h-11 w-full sm:h-9" />
           </FilterSection>
           <FilterSection label="Trạng thái">
             <FilterPills label="Lọc theo trạng thái" variant="list" value={status} options={statusOptions} onChange={setStatus} />

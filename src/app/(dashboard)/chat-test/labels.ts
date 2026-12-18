@@ -18,7 +18,8 @@ const handoffReasons: Record<string, string> = {
   staff_takeover: "Nhân viên đã tiếp quản",
   staff_replied_in_oa: "Nhân viên trả lời trong ứng dụng Zalo OA",
   quota_exceeded: "Hết hạn mức hội thoại tháng, khách mới cần nhân viên",
-  channel_blocked: "Zalo chưa cho OA gửi tin (xem trang Kênh Zalo), trả lời khách trong ứng dụng Zalo OA",
+  channel_blocked: "Zalo chưa cho OA gửi tin (xem trang Zalo OA), trả lời khách trong ứng dụng Zalo OA",
+  send_limit: "Nick Zalo cá nhân đã gửi đủ số tin cho phép hôm nay — nhân viên trả lời khách giúp",
   other: "Lý do khác",
 };
 
@@ -105,18 +106,6 @@ const leadLabels: Record<string, string> = {
 
 export function leadFieldLabel(key: string): string {
   return leadLabels[key] ?? key;
-}
-
-/** Chi phí AI: số tiền nhỏ (vài phần nghìn USD) → hiện đủ chữ số có nghĩa, kèm ước tính VND. */
-export function formatUsd(usd: number): string {
-  if (usd === 0) return "$0";
-  if (usd < 0.01) return `$${usd.toFixed(4)}`;
-  return `$${usd.toFixed(2)}`;
-}
-
-export function formatVnd(usd: number, rate = 26_000): string {
-  const vnd = Math.round(usd * rate);
-  return `${vnd.toLocaleString("vi-VN")}đ`;
 }
 
 export const toneOptions = [

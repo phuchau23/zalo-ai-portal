@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { BedDouble, Cpu, DoorOpen, LoaderCircle, Pencil, Plus } from "lucide-react";
-import { Field } from "@/components/common/field";
+import { Field, FieldAction } from "@/components/common/field";
 import { IconTile } from "@/components/common/icon-tile";
 import { ErrorState } from "@/components/common/states";
 import { Badge } from "@/components/ui/badge";
@@ -168,7 +168,7 @@ function AddResourceForm({ branchId, onAdded }: { branchId: string; onAdded: () 
   const p = `res-new-${branchId}`;
   return (
     <form noValidate onSubmit={(e) => void onSubmit(e)} className="flex flex-col gap-2 rounded-xl bg-muted/50 p-3">
-      <div className="grid gap-3 sm:grid-cols-[1fr_11rem_auto] sm:items-end">
+      <div className="grid gap-3 sm:grid-cols-[1fr_11rem_auto] sm:items-start">
         <Field id={`${p}-name`} label="Tên" error={errors.name}>
           <Input id={`${p}-name`} required maxLength={100} placeholder="Giường 1" value={name} onChange={(e) => setName(e.target.value)} aria-invalid={Boolean(errors.name)} className="h-11 bg-card sm:h-9" />
         </Field>
@@ -186,10 +186,12 @@ function AddResourceForm({ branchId, onAdded }: { branchId: string; onAdded: () 
             </SelectContent>
           </Select>
         </Field>
-        <Button type="submit" variant="outline" disabled={saving || !name.trim()} className="h-11 sm:h-9">
-          {saving ? <LoaderCircle className="animate-spin motion-reduce:animate-none" aria-hidden /> : <Plus aria-hidden />}
-          {saving ? "Đang thêm..." : "Thêm"}
-        </Button>
+        <FieldAction>
+          <Button type="submit" variant="outline" disabled={saving || !name.trim()} className="h-11 sm:h-9">
+            {saving ? <LoaderCircle className="animate-spin motion-reduce:animate-none" aria-hidden /> : <Plus aria-hidden />}
+            {saving ? "Đang thêm..." : "Thêm"}
+          </Button>
+        </FieldAction>
       </div>
       {!Object.keys(errors).length && <ActionError problem={problem} />}
     </form>

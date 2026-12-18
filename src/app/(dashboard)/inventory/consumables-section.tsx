@@ -1,16 +1,16 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { Bot, CircleAlert, CircleCheck, LoaderCircle, Package, Plus, Scissors, Trash2 } from "lucide-react";
+import { CircleAlert, CircleCheck, LoaderCircle, Package, Plus, Scissors, Trash2 } from "lucide-react";
 import { Field } from "@/components/common/field";
 import { IconTile } from "@/components/common/icon-tile";
 import { SectionHeader } from "@/components/common/page-header";
+import { SearchSelect } from "@/components/common/search-select";
 import { EmptyState, ErrorState } from "@/components/common/states";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { call } from "@/lib/api/call";
 import { api, type Consumable } from "@/lib/api/client";
 import { problemMessage, type ApiProblem } from "@/lib/api/problem";
@@ -37,19 +37,17 @@ export function ConsumablesSection({ ctx }: { ctx: InventoryContext }) {
         <ErrorState problem={services.problem} onRetry={services.reload} />
       ) : (
         <Field id="cs-service" label="Dịch vụ" hint="Chọn dịch vụ để xem hoặc đặt định mức vật tư mỗi buổi.">
-          <Select value={serviceId} onValueChange={setServiceId} disabled={!services.data}>
-            <SelectTrigger id="cs-service" className="h-11 w-full bg-background sm:h-10 sm:max-w-md *:data-[slot=select-value]:flex-1">
-              <Bot className="text-muted-foreground" aria-hidden />
-              <SelectValue placeholder={services.data ? "Chọn dịch vụ" : "Đang tải..."} />
-            </SelectTrigger>
-            <SelectContent>
-              {services.data?.map((s) => (
-                <SelectItem key={s.id} value={s.id}>
-                  {s.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <SearchSelect
+            id="cs-service"
+            value={serviceId || null}
+            onChange={setServiceId}
+            options={(services.data ?? []).map((s) => ({ value: s.id, label: s.name }))}
+            placeholder={services.data ? "Chọn dịch vụ" : "Đang tải..."}
+            searchPlaceholder="Tìm dịch vụ…"
+            listLabel="Dịch vụ"
+            disabled={!services.data}
+            triggerClassName="sm:h-10 sm:max-w-md"
+          />
         </Field>
       )}
 
@@ -151,24 +149,25 @@ function ConsumablesEditor({ serviceId, ctx, canEdit, products }: { serviceId: s
           <Label htmlFor="cs-add" className="shrink-0 text-sm font-normal text-muted-foreground">
             Thêm sản phẩm
           </Label>
-          <Select
-            value=""
-            onValueChange={(id) => setRows((rs) => [...rs, { productId: id, quantity: "1" }])}
+          <SearchSelect
+            id="cs-add"
+            value={null}
+            onChange={(id) => setRows((rs) => [...rs, { productId: id, quantity: "1" }])}
+            options={remaining.map((p) => ({ value: p.id, label: p.name, meta: p.unit ?? undefined, muted: true }))}
+            placeholder="Chọn sản phẩm / vật tư"
+            searchPlaceholder="Tìm sản phẩm / vật tư…"
+            listLabel="Sản phẩm / vật tư"
             disabled={saving || remaining.length === 0}
-          >
-            <SelectTrigger id="cs-add" className="h-11 w-full border-dashed bg-background sm:h-9 sm:max-w-md *:data-[slot=select-value]:flex-1">
-              <Plus className="text-muted-foreground" aria-hidden />
-              <SelectValue placeholder={products.length === 0 ? "Chưa có sản phẩm theo dõi kho" : remaining.length === 0 ? "Đã thêm hết" : "Chọn sản phẩm / vật tư"} />
-            </SelectTrigger>
-            <SelectContent>
-              {remaining.map((p) => (
-                <SelectItem key={p.id} value={p.id}>
-                  {p.name}
-                  {p.unit ? ` (${p.unit})` : ""}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+            triggerClassName="border-dashed text-muted-foreground sm:max-w-md"
+            triggerContent={
+              <>
+                <Plus className="size-4 shrink-0" aria-hidden />
+                <span className="line-clamp-1 flex-1">
+                  {products.length === 0 ? "Chưa có sản phẩm theo dõi kho" : remaining.length === 0 ? "Đã thêm hết" : "Chọn sản phẩm / vật tư"}
+                </span>
+              </>
+            }
+          />
         </div>
       )}
 

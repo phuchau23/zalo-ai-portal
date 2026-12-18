@@ -49,7 +49,7 @@ export function OccupancyTab({ params }: ReportTabProps) {
   }));
 
   return (
-    <div className={cn("flex flex-col gap-4 transition-opacity", report.stale && "opacity-70")}>
+    <div className={cn("flex flex-col gap-4", report.stale && "glass-stale")}>
       {report.problem && <ErrorState problem={report.problem} onRetry={report.reload} />}
       {clamped && (
         <p className="flex items-center gap-2 rounded-xl border border-primary/20 bg-primary/5 px-3 py-2 text-sm text-foreground/80">

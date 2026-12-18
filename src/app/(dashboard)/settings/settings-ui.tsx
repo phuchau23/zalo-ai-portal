@@ -3,9 +3,10 @@
 import type { ReactNode } from "react";
 import { motion } from "motion/react";
 import { CircleAlert, CircleCheck, type LucideIcon } from "lucide-react";
+import { useEntrance } from "@/components/common/glass";
 import { IconTile, type Tone } from "@/components/common/icon-tile";
 import { problemMessage, type ApiProblem } from "@/lib/api/problem";
-import { fadeUp, stagger } from "@/lib/motion";
+import { stagger } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
 /**
@@ -116,9 +117,10 @@ export function MotionList({ children, className, label }: { children: ReactNode
 
 /** Một thẻ trong MotionList: viền mảnh, nổi nhẹ, viền sáng màu chính khi rê chuột. */
 export function MotionItem({ children, className }: { children: ReactNode; className?: string }) {
+  const entrance = useEntrance();
   return (
     <motion.li
-      variants={fadeUp}
+      variants={entrance}
       className={cn("rounded-xl border bg-card shadow-card transition-[border-color,box-shadow] duration-200 hover:border-primary/25 hover:shadow-card-hover", className)}
     >
       {children}

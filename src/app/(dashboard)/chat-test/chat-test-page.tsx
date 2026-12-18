@@ -18,6 +18,7 @@ import {
   Trash2,
   UserRound,
 } from "lucide-react";
+import { useEntrance } from "@/components/common/glass";
 import { IconTile } from "@/components/common/icon-tile";
 import { ErrorState } from "@/components/common/states";
 import { Button } from "@/components/ui/button";
@@ -27,10 +28,11 @@ import { useSession } from "@/components/session/session-provider";
 import { call } from "@/lib/api/call";
 import { api, type ChatConversation, type ChatMessage } from "@/lib/api/client";
 import { problemMessage, type ApiProblem } from "@/lib/api/problem";
-import { fadeUp, spring, stagger } from "@/lib/motion";
+import { spring, stagger } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { BotStyleForm } from "./bot-style-form";
-import { formatUsd, formatVnd, handoffReasonLabel } from "./labels";
+import { aiCostView, vcbRateNote } from "@/lib/ai-cost";
+import { handoffReasonLabel } from "./labels";
 import { runPositions, type RunPosition } from "./thread";
 import { TracePanel } from "./trace-panel";
 
@@ -56,6 +58,7 @@ type Profile = { botName: string; industrySlug: string };
  * trợ lý AI bên trái (nền tím nhạt). Bên phải màn rộng: giải thích câu trả lời + giọng văn.
  */
 export function ChatTestPage() {
+  const entrance = useEntrance();
   const { me } = useSession();
   const tenantId = me.currentTenant?.id;
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -292,10 +295,10 @@ export function ChatTestPage() {
           {conversation && conversation.aiCalls > 0 && (
             <span
               className="tabular hidden items-center gap-1.5 rounded-full bg-muted px-2.5 py-1 text-xs text-muted-foreground xl:inline-flex"
-              title="Chi phí gọi AI của cuộc trò chuyện này"
+              title={`Chi phí gọi AI của cuộc trò chuyện này. ${conversation.costVnd !== null ? vcbRateNote : "Chưa có tỷ giá để đổi ra đồng"}.`}
             >
               <Coins className="size-3.5" aria-hidden />
-              {formatUsd(conversation.costUsd)} (~{formatVnd(conversation.costUsd)}) · {conversation.aiCalls} lần gọi
+              <CostText usd={conversation.costUsd} vnd={conversation.costVnd} /> · {conversation.aiCalls} lần gọi
             </span>
           )}
           <div className="flex gap-1">
@@ -341,7 +344,7 @@ export function ChatTestPage() {
                     <motion.button
                       key={s}
                       type="button"
-                      variants={fadeUp}
+                      variants={entrance}
                       onClick={() => void send(s)}
                       disabled={sending}
                       className="flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full border bg-card px-3.5 py-1.5 text-left text-[13px] shadow-card transition-colors hover:border-primary/40 hover:text-primary focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50 pointer-coarse:min-h-11"
@@ -401,7 +404,8 @@ export function ChatTestPage() {
           <div role="status" className="flex shrink-0 items-start gap-3 border-t bg-warning/[0.07] px-4 py-2.5">
             <IconTile icon={CircleAlert} tone="warning" size="sm" />
             <p className="text-sm text-pretty">
-              Bot trả lời lâu hơn bình thường. Kiểm tra Worker có đang chạy (cửa sổ{" "}
+              Bot trả lời lâu hơn bình thường. Có thể AI đang hết lượt: bot tự đợi khoảng 1 phút rồi hỏi lại, vẫn lỗi mới chuyển
+              nhân viên. Đợi quá 2 phút thì kiểm tra Worker có đang chạy (cửa sổ{" "}
               <span className="rounded-sm bg-muted px-1 font-mono text-xs">dotnet run --project src/ZaloAi.Worker</span>).
             </p>
           </div>
@@ -648,4 +652,9 @@ function Linkified({ text, inverted }: { text: string; inverted: boolean }): Rea
       <span key={i}>{part}</span>
     ),
   );
+}
+/** Chi phí AI của cuộc chat thử: VND chính xác do BE tính (USD trong ngoặc); chưa có tỷ giá → chỉ USD. */
+function CostText({ usd, vnd }: { usd: number; vnd: number | null }) {
+  const view = aiCostView(usd, vnd);
+  return <>{view.hasVnd ? `${view.main} (${view.secondary})` : view.main}</>;
 }

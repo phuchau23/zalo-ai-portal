@@ -79,7 +79,7 @@ export function ContactPicker({
     if (!searchActive) return;
     let cancelled = false;
     const timer = setTimeout(async () => {
-      const result = await call(() => api.GET("/contacts", { params: { query: { q, includeTest: true } } }));
+      const result = await call(() => api.GET("/contacts", { params: { query: { q, includeTest: true, pageSize: 8 } } }));
       if (cancelled) return;
       if (!result.ok) return setProblem(result.problem);
       setProblem(null);

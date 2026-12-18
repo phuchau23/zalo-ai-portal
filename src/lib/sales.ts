@@ -1,5 +1,7 @@
 /** Nhãn, kiểm tra và tính toán thuần cho Bán hàng: hóa đơn, thanh toán, gói liệu trình, thẻ trả trước, voucher, ca thu ngân. */
 
+import { filterByName } from "./appointments";
+import { kindLabels, type CatalogKind } from "./crm";
 import type { BadgeVariant } from "./customers";
 import { formatMoney } from "./format";
 
@@ -24,14 +26,14 @@ export type PaymentMethod = "cash" | "transfer" | "card" | "wallet";
 export const paymentMethods: { value: PaymentMethod; label: string }[] = [
   { value: "cash", label: "Tiền mặt" },
   { value: "transfer", label: "Chuyển khoản" },
-  { value: "card", label: "Thẻ" },
+  { value: "card", label: "Thẻ ngân hàng" },
   { value: "wallet", label: "Thẻ trả trước" },
 ];
 
 export const paymentMethodLabels: Record<string, string> = {
   cash: "Tiền mặt",
   transfer: "Chuyển khoản",
-  card: "Thẻ",
+  card: "Thẻ ngân hàng",
   wallet: "Thẻ trả trước",
   refund: "Hoàn tiền",
 };
@@ -104,6 +106,27 @@ export function nextInvoiceActions(
   if ((status === "open" || status === "partial" || status === "paid") && permissions.canVoid) actions.push("void");
   if ((status === "partial" || status === "paid") && amounts.paidAmount > 0 && permissions.canRefund) actions.push("refund");
   return actions;
+}
+
+/**
+ * Hủy / hoàn tiền mà trạng thái hóa đơn cho phép nhưng người đang dùng chưa có quyền. Hiện nút mờ + lời giải thích thay vì ẩn hẳn
+ * (chủ dự án 2026-12-11: nút biến mất làm tưởng không có tính năng).
+ */
+export function lockedInvoiceActions(
+  status: string,
+  permissions: InvoicePermissions,
+  amounts: { total: number; due: number; paidAmount: number } = { total: 1, due: 1, paidAmount: 0 },
+): ("void" | "refund")[] {
+  const allowed = nextInvoiceActions(status, permissions, amounts);
+  const byStatus = nextInvoiceActions(status, { canVoid: true, canRefund: true }, amounts);
+  return (["refund", "void"] as const).filter((a) => byStatus.includes(a) && !allowed.includes(a));
+}
+
+/** Câu giải thích dưới chân hộp hóa đơn cho các nút bị khóa vì thiếu quyền; không có gì bị khóa → null. */
+export function lockedInvoiceActionsHint(locked: readonly ("void" | "refund")[]): string | null {
+  if (locked.length === 0) return null;
+  const names = locked.map((a) => (a === "void" ? "Hủy hóa đơn" : "Hoàn tiền")).join(" và ");
+  return `Bạn chưa có quyền ${names}. Nhờ chủ doanh nghiệp bật ở Cài đặt → Tài khoản & phân quyền.`;
 }
 
 export type PackageStatus = "active" | "paused" | "expired" | "exhausted" | "transferred" | "cancelled";
@@ -252,4 +275,75 @@ export type SalesTab = "invoices" | "shift" | "vouchers";
 
 export function isSalesTab(value: string | undefined | null): value is SalesTab {
   return value === "invoices" || value === "shift" || value === "vouchers";
+}
+
+/** Giá trị đặc biệt của ô "Thêm dòng" trong hóa đơn: dòng tự nhập, và tiền tố cho "dùng buổi gói" (theo sau là id gói của khách). */
+export const LINE_PICK_CUSTOM = "__custom__";
+export const LINE_PICK_PACKAGE = "pkg:";
+
+export type LinePickOption = { value: string; name: string; meta: string; muted?: boolean };
+export type LinePickGroup = { label: string; options: LinePickOption[] };
+
+/**
+ * Các nhóm của ô "Thêm dòng" (hóa đơn): gói của khách → Dịch vụ → Gói liệu trình → Sản phẩm → Khác.
+ * Lọc theo tên, gõ không dấu và không cần đúng thứ tự từ. Nhóm rỗng bị bỏ.
+ * Gói của khách khớp cả khi gõ tên một DỊCH VỤ trong gói (`serviceIds`): thu ngân hay gõ tên dịch vụ, phải thấy khách đã có gói trả trước
+ * cho dịch vụ đó, kẻo tính tiền thêm lần nữa (chủ dự án 2026-12-11).
+ * "Dòng tự nhập" luôn còn, để khi không tìm thấy món trong danh mục vẫn ghi được dòng.
+ */
+export function linePickerGroups({
+  packages,
+  catalog,
+  query,
+}: {
+  packages: readonly { id: string; name: string; remaining: number; totalSessions: number; serviceIds?: readonly string[] }[];
+  catalog: readonly { id: string; name: string; kind: string; price: number | null }[];
+  query: string;
+}): LinePickGroup[] {
+  const groups: LinePickGroup[] = [];
+  const names = new Map(catalog.map((i) => [i.id, i.name]));
+  const pkgOptions = packages
+    .filter((p) => filterByName([p.name, ...(p.serviceIds ?? []).map((id) => names.get(id) ?? "")].map((name) => ({ name })), query).length > 0)
+    .map((p) => ({
+      value: `${LINE_PICK_PACKAGE}${p.id}`,
+      name: p.name,
+      meta: `còn ${p.remaining}/${p.totalSessions} buổi`,
+    }));
+  if (pkgOptions.length) groups.push({ label: "Dùng buổi gói của khách", options: pkgOptions });
+  for (const kind of ["service", "package", "product"] as CatalogKind[]) {
+    const options = filterByName(
+      catalog.filter((i) => i.kind === kind),
+      query,
+    ).map((i) => ({ value: i.id, name: i.name, meta: i.price === null ? "Liên hệ" : formatMoney(i.price), muted: i.price === null }));
+    if (options.length) groups.push({ label: kindLabels[kind], options });
+  }
+  groups.push({ label: "Khác", options: [{ value: LINE_PICK_CUSTOM, name: "Dòng tự nhập", meta: "mô tả + giá" }] });
+  return groups;
+}
+
+type CoverablePackage = { id: string; remaining: number; serviceIds?: readonly string[]; expiresAt?: string | null; createdAt?: string };
+
+/**
+ * Gói của khách bao dịch vụ `serviceId` mà còn buổi, sau khi trừ các dòng "dùng buổi" đã có trong hóa đơn đang soạn (`usedInDraft`: id gói →
+ * số dòng; mỗi dòng dùng buổi = 1 buổi). Nhiều gói cùng bao thì lấy gói hết hạn sớm nhất, rồi gói cũ nhất — cùng thứ tự BE tự trừ khi Hoàn thành lịch.
+ * Dùng để nhắc thu ngân khi chọn dòng dịch vụ tính tiền mà khách đã trả trước buổi đó.
+ */
+export function packageCoveringService<P extends CoverablePackage>(
+  packages: readonly P[],
+  serviceId: string | null | undefined,
+  usedInDraft: Readonly<Record<string, number>> = {},
+): { pkg: P; available: number } | null {
+  if (!serviceId) return null;
+  const order = (p: P) => [p.expiresAt ? Date.parse(p.expiresAt) : Number.POSITIVE_INFINITY, p.createdAt ? Date.parse(p.createdAt) : 0];
+  const sorted = [...packages].sort((a, b) => {
+    const [ea, ca] = order(a);
+    const [eb, cb] = order(b);
+    return ea - eb || ca - cb;
+  });
+  for (const pkg of sorted) {
+    if (!(pkg.serviceIds ?? []).includes(serviceId)) continue;
+    const available = pkg.remaining - (usedInDraft[pkg.id] ?? 0);
+    if (available > 0) return { pkg, available };
+  }
+  return null;
 }

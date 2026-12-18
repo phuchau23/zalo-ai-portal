@@ -16,6 +16,8 @@ function lanHosts(): string[] {
 }
 
 const nextConfig: NextConfig = {
+  // Bản build cho Docker (Dockerfile): .next/standalone chứa đủ file để chạy, không cần node_modules. Không ảnh hưởng `pnpm dev`.
+  output: "standalone",
   allowedDevOrigins: lanHosts(),
   async rewrites() {
     return [

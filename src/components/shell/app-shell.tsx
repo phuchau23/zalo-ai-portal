@@ -4,13 +4,16 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { MotionConfig } from "motion/react";
-import { Building2 } from "lucide-react";
+import { Building2, Lock } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { GlassBackdrop, useGlass } from "@/components/common/glass";
 import { EmptyState } from "@/components/common/states";
+import { RemiZaloContact } from "@/components/common/zalo-contact";
 import { useSession } from "@/components/session/session-provider";
 import { call } from "@/lib/api/call";
 import { api } from "@/lib/api/client";
+import { noTenantNotice } from "@/lib/support";
 import { useMediaQuery } from "@/lib/use-media-query";
 import { cn } from "@/lib/utils";
 import { ExpiryBanner, UsageBanner } from "./banners";
@@ -43,6 +46,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const counts = useNavCounts(me.currentTenant?.id);
   const { groups, settings } = buildNav(me);
   const fullBleed = isFullBleed(pathname);
+  const glass = useGlass();
   const roomy = useMediaQuery("(min-width: 1600px)");
   // Trang kiểu nhắn tin trên màn chưa đủ rộng: tự thu thanh bên thành dải biểu tượng để khung chat rộng hơn
   // (không đổi lựa chọn đã lưu của người dùng; bấm ghim thì mở lại cho tới khi rời trang).
@@ -89,7 +93,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   // Ctrl+B / Cmd+B: thu gọn hoặc mở rộng thanh bên.
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
-      if (event.key.toLowerCase() === "b" && (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey) {
+      // Trình duyệt tự điền ô nhập (autofill) phát sự kiện keydown KHÔNG có `key` → phải kiểm tra trước khi đọc.
+      if (typeof event.key === "string" && event.key.toLowerCase() === "b" && (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey) {
         event.preventDefault();
         toggleCollapsed();
       }
@@ -120,6 +125,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   }
 
   const navProps = { me, groups, settings, pathname, counts, busy, onSwitchTenant: (id: string) => void switchTenant(id), onLogout: () => void logout() };
+  // Không có doanh nghiệp đang hoạt động: nói rõ đang tạm khóa hay chưa thuộc doanh nghiệp nào, kèm Zalo của Remi.
+  const notice = noTenantNotice(me.tenants);
   const banners = me.currentTenant?.role === "owner" && (
     <>
       <ExpiryBanner expiresAt={me.currentTenant.expiresAt} />
@@ -132,6 +139,8 @@ export function AppShell({ children }: { children: ReactNode }) {
       <TooltipProvider delayDuration={250}>
         {/* Máy tính: khung cao đúng bằng màn hình (flex-none để chiều cao không bị flex-1 của body nới theo nội dung). */}
         <div className="flex min-h-svh flex-1 bg-canvas md:h-svh md:flex-none md:overflow-hidden md:bg-shell-gradient">
+          {/* Trang bằng kính: nền màu cố định cả màn hình, nằm sau thanh bên, vùng nội dung và thanh trên/dưới điện thoại (đều là kính trong mờ). */}
+          {glass && <GlassBackdrop />}
           <a
             href="#main"
             className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-md focus:bg-card focus:px-3 focus:py-2 focus:text-sm focus:shadow-card"
@@ -142,10 +151,15 @@ export function AppShell({ children }: { children: ReactNode }) {
 
           <div className="flex min-w-0 flex-1 flex-col">
             <MobileTopBar me={me} />
+            {/* data-glass: vùng kính — token nền trong trang đổi thành trong mờ (globals.css § Kính cho MỌI trang). */}
             <main
               id="main"
               ref={mainRef}
-              className="scrollbar-thin relative isolate flex min-w-0 flex-1 flex-col bg-canvas pb-[calc(5rem+env(safe-area-inset-bottom))] md:overflow-y-auto md:border-l md:border-shell-border md:pb-0"
+              data-glass={glass ? "" : undefined}
+              className={cn(
+                "scrollbar-thin relative isolate flex min-w-0 flex-1 flex-col bg-canvas pb-[calc(5rem+env(safe-area-inset-bottom))] md:overflow-y-auto md:border-l md:border-shell-border md:pb-0",
+                glass && "bg-transparent md:border-transparent",
+              )}
             >
               <div
                 className={cn(
@@ -162,14 +176,17 @@ export function AppShell({ children }: { children: ReactNode }) {
                   </>
                 ) : (
                   <EmptyState
-                    icon={Building2}
-                    title="Chưa có doanh nghiệp đang hoạt động"
-                    description="Tài khoản của bạn chưa thuộc doanh nghiệp nào, hoặc doanh nghiệp đã bị tạm khóa. Liên hệ quản trị viên để được thêm vào doanh nghiệp."
+                    icon={notice.kind === "locked" ? Lock : Building2}
+                    title={notice.title}
+                    description={notice.description}
+                    actionsBelow
                   >
-                    {me.isSuperAdmin && (
+                    {me.isSuperAdmin ? (
                       <Link href="/admin" className={cn(buttonVariants({ variant: "outline" }), "h-11 sm:h-9")}>
                         Mở trang quản trị hệ thống
                       </Link>
+                    ) : (
+                      <RemiZaloContact withCopy />
                     )}
                   </EmptyState>
                 )}

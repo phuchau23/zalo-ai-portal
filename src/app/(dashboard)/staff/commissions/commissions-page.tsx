@@ -20,6 +20,7 @@ import {
   UsersRound,
   Wallet,
 } from "lucide-react";
+import { useEntrance } from "@/components/common/glass";
 import { IconTile } from "@/components/common/icon-tile";
 import { PageHeader } from "@/components/common/page-header";
 import { PersonAvatar } from "@/components/common/person-avatar";
@@ -42,11 +43,11 @@ import { api, type Schemas } from "@/lib/api/client";
 import type { ApiProblem } from "@/lib/api/problem";
 import { hasPermission } from "@/lib/crm";
 import { formatDateTime } from "@/lib/format";
-import { fadeUp, stagger } from "@/lib/motion";
+import { stagger } from "@/lib/motion";
 import { monthKey, monthLabel, shiftMonth } from "@/lib/reports";
 import { useApiData, useApiQuery } from "@/lib/use-api-data";
 import { cn } from "@/lib/utils";
-import { count, money, moneyShort } from "../../reports/report-format";
+import { count, money } from "../../reports/report-format";
 import { StaffTabs } from "../staff-tabs";
 import { rulePriority, ruleValueLabel, scopeLabels, type CommissionScope } from "./commission-rules";
 import { RuleDialog } from "./rule-dialog";
@@ -59,6 +60,7 @@ type Rule = Schemas["CommissionRuleResponse"];
  * Bên cạnh là các quy tắc tính, xếp đúng thứ tự hệ thống áp dụng. Nhân viên thường chỉ thấy bảng kê của mình.
  */
 export function CommissionsPage() {
+  const entrance = useEntrance();
   const { me } = useSession();
   const tenant = me.currentTenant;
   const canPay = hasPermission(tenant, "view_company_revenue");
@@ -158,9 +160,9 @@ export function CommissionsPage() {
           <div className="flex min-w-0 flex-col gap-4">
             {statements.problem && <ErrorState problem={statements.problem} onRetry={statements.reload} />}
             <div className="grid gap-3 sm:grid-cols-3">
-              <StatCard emphasis icon={Wallet} tone="warning" label="Tổng hoa hồng" value={total} format={moneyShort} title={money(total)} hint={`${monthLabel(period)} · ${count(list.length)} nhân viên`} />
-              <StatCard tint="sage" icon={BadgeCheck} tone="success" label="Đã trả" value={paid} format={moneyShort} title={money(paid)} />
-              <StatCard tint="butter" icon={HandCoins} tone={total - paid > 0 ? "primary" : "muted"} label="Còn phải trả" value={total - paid} format={moneyShort} title={money(total - paid)} hint={total - paid > 0 ? "Đánh dấu khi đã chi" : "Đã trả đủ"} />
+              <StatCard emphasis icon={Wallet} tone="warning" label="Tổng hoa hồng" value={total} format={money} hint={`${monthLabel(period)} · ${count(list.length)} nhân viên`} />
+              <StatCard tint="sage" icon={BadgeCheck} tone="success" label="Đã trả" value={paid} format={money} />
+              <StatCard tint="butter" icon={HandCoins} tone={total - paid > 0 ? "primary" : "muted"} label="Còn phải trả" value={total - paid} format={money} hint={total - paid > 0 ? "Đánh dấu khi đã chi" : "Đã trả đủ"} />
             </div>
 
             {statements.loading ? (
@@ -174,7 +176,7 @@ export function CommissionsPage() {
             ) : (
               <motion.ul variants={stagger} initial="hidden" animate="show" className={cn("flex flex-col gap-3 transition-opacity", statements.stale && "opacity-70")}>
                 {list.map((s) => (
-                  <motion.li key={s.staffMemberId} variants={fadeUp}>
+                  <motion.li key={s.staffMemberId} variants={entrance}>
                     <StatementCard statement={s} canPay={canPay} onPay={() => setPaying(s)} />
                   </motion.li>
                 ))}
@@ -216,7 +218,7 @@ export function CommissionsPage() {
                 const scope = scopeLabels[r.scope as CommissionScope]?.label ?? r.scope;
                 return (
                   <li key={r.id} className={cn("flex items-center gap-3 px-5 py-3", !r.isActive && "opacity-60")}>
-                    {who ? <PersonAvatar name={who} size="sm" /> : <IconTile icon={UsersRound} tone="muted" size="sm" className="rounded-full" />}
+                    {who ? <PersonAvatar name={who} size="sm" /> : <IconTile icon={UsersRound} tone="muted" size="sm" />}
                     <div className="flex min-w-0 flex-1 flex-col">
                       <span className="truncate text-sm font-medium">{who ?? "Mọi nhân viên"}</span>
                       <span className="truncate text-xs text-muted-foreground">
@@ -345,7 +347,7 @@ function StatementCard({ statement: s, canPay, onPay }: { statement: Statement; 
                 </Badge>
               ) : (
                 <Badge variant="outline" className="border-warning/40 text-warning">
-                  Còn {moneyShort(remaining)}
+                  Còn {money(remaining)}
                 </Badge>
               )}
             </div>
@@ -354,7 +356,7 @@ function StatementCard({ statement: s, canPay, onPay }: { statement: Statement; 
                 <div className="h-full rounded-full bg-success transition-[width] duration-700" style={{ width: `${pct}%` }} />
               </div>
               <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-                {moneyShort(s.paid)} / {moneyShort(s.total)}
+                {money(s.paid)} / {money(s.total)}
               </span>
             </div>
           </div>
@@ -384,7 +386,7 @@ function StatementCard({ statement: s, canPay, onPay }: { statement: Statement; 
             <ul className="flex flex-col divide-y divide-border/70">
               {s.entries.map((e) => (
                 <li key={e.id} className="flex items-center gap-3 px-5 py-2.5 text-sm">
-                  <IconTile icon={e.redemptionId ? Ticket : ReceiptText} tone={e.redemptionId ? "ai" : "primary"} size="sm" className="size-7 rounded-lg [&_svg]:size-3.5" />
+                  <IconTile icon={e.redemptionId ? Ticket : ReceiptText} tone={e.redemptionId ? "ai" : "primary"} size="sm" />
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className="truncate">{e.redemptionId ? "Buổi trong gói" : "Dòng hóa đơn"}</span>
                     <span className="text-xs text-muted-foreground tabular-nums">

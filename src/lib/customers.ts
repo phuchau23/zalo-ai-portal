@@ -23,6 +23,7 @@ export const noteKinds: { value: "note" | "service" | "appointment"; label: stri
 ];
 
 export function noteKindLabel(value: string): string {
+  if (value === "call") return "Gọi điện"; // kết quả bấm ở danh sách "Cần gọi điện" (không tạo tay được)
   return noteKinds.find((k) => k.value === value)?.label ?? "Ghi chú";
 }
 
@@ -163,3 +164,79 @@ export const careStatusLabels: Record<string, string> = {
   skipped: "Đã bỏ qua",
   expired: "Hết hạn nhắn",
 };
+
+/**
+ * Lịch sắp tới trên hồ sơ khách (chủ dự án 2026-12-01: 8 dòng giống hệt nhau của một lịch lặp lại → dài, khó đọc): lịch gần nhất đứng
+ * riêng; các buổi còn lại cùng một chuỗi lặp lại (seriesId) gom một nhóm, lịch lẻ mỗi lịch một nhóm. Nhóm xếp theo buổi đầu của nhóm.
+ * Đầu vào đã sắp theo giờ bắt đầu tăng dần.
+ */
+export function groupUpcoming<T extends { seriesId: string | null }>(upcoming: readonly T[]): { next: T | null; groups: T[][] } {
+  const [next = null, ...rest] = upcoming;
+  const groups: T[][] = [];
+  const bySeries = new Map<string, T[]>();
+  for (const a of rest) {
+    const existing = a.seriesId ? bySeries.get(a.seriesId) : undefined;
+    if (existing) {
+      existing.push(a);
+      continue;
+    }
+    const group = [a];
+    if (a.seriesId) bySeries.set(a.seriesId, group);
+    groups.push(group);
+  }
+  return { next, groups };
+}
+
+/** Lịch đã qua giờ kết thúc mà vẫn "Đã đặt / Đã xác nhận" → nhân viên quên cập nhật (khách đã đến hay vắng?). */
+export function isOverdueBooking(appointment: { status: string; endAt: string }, now: number): boolean {
+  return (appointment.status === "booked" || appointment.status === "confirmed") && new Date(appointment.endAt).getTime() < now;
+}
+
+/** Gói đang dùng được (trạng thái "Còn hiệu lực"): số gói, tổng buổi còn, tên gói khi chỉ có một. */
+export function activePackageSummary(packages: readonly { status: string; remaining: number; name: string }[]): { count: number; remaining: number; name: string | null } {
+  const active = packages.filter((p) => p.status === "active");
+  return { count: active.length, remaining: active.reduce((sum, p) => sum + p.remaining, 0), name: active.length === 1 ? active[0].name : null };
+}
+
+/** Công nợ từ danh sách hóa đơn của khách (bỏ hóa đơn đã hủy): số hóa đơn, tổng còn phải thu, số hóa đơn còn nợ. Số nguyên VND, không làm tròn. */
+export function customerDebt(invoices: readonly { status: string; due: number }[]): { invoices: number; due: number; owing: number } {
+  const live = invoices.filter((i) => i.status !== "void");
+  const owing = live.filter((i) => i.due > 0);
+  return { invoices: live.length, due: owing.reduce((sum, i) => sum + i.due, 0), owing: owing.length };
+}
+
+/** Giờ cho ô "Lúc chăm sóc lại": 07:00–21:30 mỗi 30 phút; giờ đang chọn lệch lưới (vd nút "5 phút nữa") thì thêm vào đúng thứ tự. */
+export function followUpTimes(current = ""): string[] {
+  const times: string[] = [];
+  for (let m = 7 * 60; m <= 21 * 60 + 30; m += 30) times.push(`${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`);
+  if (/^\d{2}:\d{2}$/.test(current) && !times.includes(current)) times.push(current);
+  return times.sort();
+}
+
+/** Nguồn khách (BE `ContactSource`), theo thứ tự hiện trong bộ lọc: kênh khách tự nhắn → DN chủ động thêm → chat thử. */
+export type ContactSourceValue = "zalo_oa" | "zalo_personal" | "outreach" | "import" | "manual" | "test";
+
+export const contactSources: { value: ContactSourceValue; label: string; hint: string }[] = [
+  { value: "zalo_oa", label: "Zalo OA", hint: "Khách tự nhắn vào Zalo OA" },
+  { value: "zalo_personal", label: "Zalo cá nhân", hint: "Khách tự nhắn vào nick Zalo cá nhân" },
+  { value: "outreach", label: "Dán SĐT", hint: "Bạn dán số để bot chủ động liên hệ" },
+  { value: "import", label: "Nhập file", hint: "Từ file danh sách khách bạn nhập" },
+  { value: "manual", label: "Nhân viên thêm", hint: "Thêm khi đặt lịch cho khách gọi điện / đến quầy" },
+  { value: "test", label: "Chat thử", hint: "Khách thử trong trang Chat thử" },
+];
+
+const originLabels: Record<string, string> = { referral: "Khách giới thiệu", inquiry: "Đã để lại thông tin", customer: "Khách cũ" };
+
+/** "Zalo OA", "Dán SĐT · Khách giới thiệu"... Nguồn lạ → "Nguồn khác". */
+export function contactSourceLabel(source: string, origin?: string | null): string {
+  const label = contactSources.find((s) => s.value === source)?.label ?? "Nguồn khác";
+  const detail = source === "outreach" && origin ? originLabels[origin] : undefined;
+  return detail ? `${label} · ${detail}` : label;
+}
+
+/** Đếm khách theo nguồn trong danh sách đang xem. */
+export function countBySource(items: readonly { source: string }[]): Record<string, number> {
+  const counts: Record<string, number> = {};
+  for (const i of items) counts[i.source] = (counts[i.source] ?? 0) + 1;
+  return counts;
+}

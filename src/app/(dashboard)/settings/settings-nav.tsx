@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { BellRing, Building2, CalendarCog, KeyRound, Landmark, MapPin, Settings } from "lucide-react";
+import { BellRing, Building2, CalendarCog, KeyRound, Landmark, MapPin, MessageSquareQuote, Settings } from "lucide-react";
 import { PageHeader } from "@/components/common/page-header";
 import { SubNavLayout, type SubNavItem } from "@/components/common/sub-nav-layout";
 
@@ -9,10 +9,11 @@ import { SubNavLayout, type SubNavItem } from "@/components/common/sub-nav-layou
 const items: SubNavItem[] = [
   { href: "/settings", label: "Doanh nghiệp", description: "Tên, ngành, link chính sách bảo mật.", icon: Building2 },
   { href: "/settings/branches", label: "Chi nhánh & giờ mở cửa", description: "Cơ sở, giờ mở cửa, ngày nghỉ, giường/phòng.", icon: MapPin },
-  { href: "/settings/team", label: "Tài khoản & phân quyền", description: "Ai được đăng nhập và được làm gì.", icon: KeyRound },
+  { href: "/settings/team", label: "Tài khoản & phân quyền", description: "Ai được đăng nhập và được làm gì.", icon: KeyRound, ownerOnly: true },
   { href: "/settings/booking", label: "Lịch hẹn & bán hàng", description: "Bước lịch, bot tự chốt lịch, nhắc lịch, giảm giá.", icon: CalendarCog },
   { href: "/settings/payments", label: "Thanh toán", description: "Tài khoản ngân hàng nhận chuyển khoản (VietQR).", icon: Landmark },
   { href: "/settings/notifications", label: "Thông báo", description: "Nhóm Telegram nhận báo khi khách cần người.", icon: BellRing },
+  { href: "/settings/quick-replies", label: "Tin nhắn mẫu", description: "Câu trả lời soạn sẵn, gõ “/” trong Hộp thư để chèn.", icon: MessageSquareQuote },
 ];
 
 export function SettingsNav({ children }: { children: ReactNode }) {

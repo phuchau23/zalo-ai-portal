@@ -23,9 +23,13 @@ import { api, type KnowledgeDocument } from "@/lib/api/client";
 import { problemMessage, type ApiProblem } from "@/lib/api/problem";
 import { uploadFile } from "@/lib/api/upload";
 import { formatBytes, formatDateTime } from "@/lib/format";
+import { parseMedicalReview } from "@/lib/medical-review";
 import { useApiData, usePolling } from "@/lib/use-api-data";
 import { DropZone } from "./drop-zone";
 import { MedicalReviewToggle } from "./medical-review";
+
+/** Bằng KnowledgeDocumentService.MaxFileBytes ở BE (20 MB). */
+const MaxDocumentBytes = 20 * 1024 * 1024;
 
 const statusLabels: Record<string, { label: string; variant: "info" | "success" | "secondary" | "destructive" }> = {
   pending: { label: "Đang chờ", variant: "secondary" },
@@ -57,16 +61,38 @@ function FileIcon({ name }: { name: string }) {
   );
 }
 
-export function DocumentsTab({ canEdit }: { canEdit: boolean }) {
-  const { data, problem: loadProblem, loading, reload } = useApiData(() => call(() => api.GET("/knowledge/documents")));
+export function DocumentsTab({
+  canEdit,
+  reviewEnabled,
+  onReviewChanged,
+}: {
+  canEdit: boolean;
+  /** Ngành có bộ an toàn y tế (từ GET /knowledge/status); undefined = đang tải → chưa hiện phần duyệt chuyên môn. */
+  reviewEnabled: boolean | undefined;
+  /** Tải lại số "cần duyệt lại" ở đầu trang (sau khi đánh dấu, tải lại hoặc xóa tài liệu). */
+  onReviewChanged: () => void;
+}) {
+  const { data, problem: loadProblem, loading, reload: reloadDocuments } = useApiData(() => call(() => api.GET("/knowledge/documents")));
+  // Sau thao tác của người dùng: tải lại danh sách + trạng thái đầu trang (tải lại tài liệu đã duyệt → "cần duyệt lại").
+  function reload() {
+    reloadDocuments();
+    onReviewChanged();
+  }
   const [uploading, setUploading] = useState(false);
   const [problem, setProblem] = useState<ApiProblem | null>(null);
   const [confirmReplace, setConfirmReplace] = useState<File | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<KnowledgeDocument | null>(null);
 
-  usePolling(Boolean(data?.some((d) => d.status === "pending" || d.status === "processing")), reload);
+  // Thanh trạng thái tự tải lại riêng trong lúc còn tài liệu đang đọc, nên ở đây chỉ tải lại danh sách.
+  usePolling(Boolean(data?.some((d) => d.status === "pending" || d.status === "processing")), reloadDocuments);
 
   async function upload(file: File, replace: boolean) {
+    // Chặn ngay trên trình duyệt: khỏi tải hàng chục MB lên rồi mới bị máy chủ từ chối.
+    if (file.size > MaxDocumentBytes) {
+      setProblem({ status: 413, code: "file_too_large", title: "File quá lớn (tối đa 20 MB).", fieldErrors: {}, fileErrors: [] });
+      return;
+    }
+
     setUploading(true);
     setProblem(null);
     const result = await uploadFile<KnowledgeDocument>("/knowledge/documents", file, { replace: String(replace) });
@@ -128,7 +154,7 @@ export function DocumentsTab({ canEdit }: { canEdit: boolean }) {
             <TableHeader>
               <TableRow>
                 <TableHead>Tài liệu</TableHead>
-                <TableHead>Trạng thái</TableHead>
+                <TableHead className="hidden sm:table-cell">Trạng thái</TableHead>
                 <TableHead className="hidden text-right md:table-cell">Kích thước</TableHead>
                 <TableHead className="hidden md:table-cell">Cập nhật</TableHead>
                 {canEdit && (
@@ -142,6 +168,16 @@ export function DocumentsTab({ canEdit }: { canEdit: boolean }) {
               {data.map((d) => {
                 const status = statusLabels[d.status] ?? { label: d.status, variant: "secondary" as const };
                 const working = d.status === "pending" || d.status === "processing";
+                const review = parseMedicalReview(d.medicalReview);
+                const statusBadge = (
+                  <>
+                    <Badge variant={status.variant}>
+                      {working && <LoaderCircle className="animate-spin motion-reduce:animate-none" aria-hidden />}
+                      {status.label}
+                    </Badge>
+                    {d.status === "ready" && <span className="tabular text-xs text-muted-foreground">{d.chunkCount.toLocaleString("vi-VN")} đoạn</span>}
+                  </>
+                );
                 return (
                   <TableRow key={d.id}>
                     <TableCell className="whitespace-normal">
@@ -150,9 +186,21 @@ export function DocumentsTab({ canEdit }: { canEdit: boolean }) {
                         <div className="min-w-0">
                           <div className="font-medium break-all">{d.fileName}</div>
                           {d.error && <div className="text-sm text-destructive">{d.error}</div>}
-                          {d.status === "ready" && (canEdit || d.medicallyReviewed) && (
+                          {/* Điện thoại: trạng thái nằm dưới tên file để bảng không phải cuộn ngang. */}
+                          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 sm:hidden">{statusBadge}</div>
+                          {reviewEnabled === true && d.status === "ready" && (canEdit || review !== "none") && (
                             <div className="mt-1.5">
-                              <MedicalReviewToggle target="documents" id={d.id} reviewed={d.medicallyReviewed} canEdit={canEdit} onChanged={reload} compact />
+                              <MedicalReviewToggle
+                                target="documents"
+                                id={d.id}
+                                state={review}
+                                reviewedAt={d.medicallyReviewedAt}
+                                reviewedByName={d.medicallyReviewedByName}
+                                updatedAt={d.updatedAt}
+                                canEdit={canEdit}
+                                onChanged={reload}
+                                compact
+                              />
                             </div>
                           )}
                           <div className="text-xs text-muted-foreground md:hidden">
@@ -161,14 +209,8 @@ export function DocumentsTab({ canEdit }: { canEdit: boolean }) {
                         </div>
                       </div>
                     </TableCell>
-                    <TableCell>
-                      <div className="flex flex-col items-start gap-1">
-                        <Badge variant={status.variant}>
-                          {working && <LoaderCircle className="animate-spin motion-reduce:animate-none" aria-hidden />}
-                          {status.label}
-                        </Badge>
-                        {d.status === "ready" && <span className="tabular text-xs text-muted-foreground">{d.chunkCount.toLocaleString("vi-VN")} đoạn</span>}
-                      </div>
+                    <TableCell className="hidden sm:table-cell">
+                      <div className="flex flex-col items-start gap-1">{statusBadge}</div>
                     </TableCell>
                     <TableCell className="hidden text-right text-muted-foreground md:table-cell">{formatBytes(d.sizeBytes)}</TableCell>
                     <TableCell className="hidden text-muted-foreground md:table-cell">{formatDateTime(d.updatedAt)}</TableCell>

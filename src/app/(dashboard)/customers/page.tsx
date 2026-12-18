@@ -18,6 +18,10 @@ export default function Page() {
               Lọc theo tầng (Mới, Quan tâm, Nóng, Đã chốt, Không tiềm năng) hoặc gõ tên / SĐT để tìm nhanh.
             </li>
             <li>
+              Thanh <strong>Nguồn khách</strong> cho biết khách từ đâu tới (Zalo OA, Zalo cá nhân, Dán SĐT, Nhập file, Nhân viên thêm, Chat thử) — bấm để
+              lọc; bật <strong>Ẩn khách chat thử</strong> để chỉ còn khách thật.
+            </li>
+            <li>
               Mở hồ sơ để xem lịch sử chat, lịch hẹn, gói đang dùng, ví trả trước, hóa đơn và <strong>Nhật ký chăm sóc</strong>.
             </li>
             <li>

@@ -5,6 +5,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { ArrowDown, Bot, CheckCheck, CircleAlert, Clock3, HelpCircle, Megaphone, UserRound } from "lucide-react";
 import { PersonAvatar } from "@/components/common/person-avatar";
 import type { InboxMessage } from "@/lib/api/client";
+import { deliveryFailureText } from "@/lib/channels";
 import { spring } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { buildThread, senderLabels, type RunPosition } from "./inbox-utils";
@@ -164,7 +165,9 @@ function MessageItem({
   const side = message.sender === "customer" ? "left" : "right";
   const failed = message.deliveryStatus === "failed";
   const pending = message.deliveryStatus === "pending";
-  const showMeta = endsRun || failed || Boolean(message.trace);
+  // Đoạn trả lời bot chưa kịp gửi thì khách nhắn tin mới → bỏ (khách không thấy), câu trả lời cho tin mới thay thế.
+  const skipped = message.deliveryStatus === "skipped";
+  const showMeta = endsRun || failed || skipped || Boolean(message.trace);
 
   return (
     <motion.li
@@ -185,6 +188,7 @@ function MessageItem({
             bubbleTones[message.sender] ?? bubbleTones.customer,
             selected && "ring-2 ring-ai/50 ring-offset-2 ring-offset-canvas",
             failed && "opacity-80",
+            skipped && "line-through decoration-muted-foreground/60 opacity-50",
           )}
         >
           {message.text}
@@ -203,10 +207,11 @@ function MessageItem({
               </span>
             )}
             {message.sender === "bot" && pending && <span>Đang gửi…</span>}
+            {skipped && <span>Không gửi — khách đã nhắn tiếp</span>}
             {failed && (
               <span className="inline-flex items-center gap-1 font-medium text-destructive">
                 <CircleAlert className="size-3" aria-hidden />
-                Không gửi được{message.deliveryError ? ` (${message.deliveryError})` : ""}
+                {deliveryFailureText(message.deliveryError)}
               </span>
             )}
             {message.trace && (
