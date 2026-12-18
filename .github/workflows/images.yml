@@ -1,0 +1,52 @@
+name: Images
+
+# Gộp vào main → chạy lại CI → build image remi-web → đẩy lên GHCR, tag = 7 ký tự đầu mã commit.
+# Production KHÔNG tự đổi theo: lên bản mới là chủ động chạy ./deploy.sh --fe <tag> trên server
+# (hướng dẫn ở docs/RUNBOOK.md của repo backend).
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: # chạy lại bằng tay, ví dụ để lấy bản vá bảo mật mới của base image
+
+# Không hủy giữa chừng: đang đẩy dở thì GHCR có image thiếu lớp.
+concurrency:
+  group: images-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  push:
+    needs: ci
+    # Chỉ code đã vào main mới thành image lên server được.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+
+      # GITHUB_TOKEN tự hết hạn khi job xong, không phải tạo hay cất khóa nào.
+      - name: Log in to GHCR
+        run: echo "$TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push
+        run: |
+          set -euo pipefail
+          registry="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}"
+          tag="${GITHUB_SHA::7}"
+          # Nhãn này gắn image vào repo: lần sau GITHUB_TOKEN của repo mới được ghi tiếp vào image đó.
+          docker build --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" -t "$registry/remi-web:$tag" .
+          docker push --quiet "$registry/remi-web:$tag"
+          {
+            echo "### Image trang quản trị: \`$tag\`"
+            echo "Trên server: \`./deploy.sh --fe $tag\`"
+          } >> "$GITHUB_STEP_SUMMARY"

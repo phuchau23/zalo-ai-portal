@@ -2,8 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main, dev]
+    branches: [dev] # main: images.yml gọi lại file này trước khi build image, khỏi chạy hai lần
   pull_request:
+  workflow_call:
 
 concurrency:
   group: ci-${{ github.ref }}

@@ -1,0 +1,9 @@
+# Không đưa .env, .git, thư viện và bản build của máy dev vào image.
+.git
+.github
+.claude
+.next
+node_modules
+.env*
+*.tsbuildinfo
+*.md
