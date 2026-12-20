@@ -1,0 +1,15 @@
+# Mọi file chữ lưu và lấy ra bằng LF, kể cả trên Windows (giống repo BE). Dockerfile, file .yml và script chạy trong
+# container/CI Linux: CRLF làm hỏng dòng nối "\" và shebang. Cũng hết cảnh báo "LF will be replaced by CRLF" khi git add.
+* text=auto eol=lf
+*.cmd text eol=crlf
+
+# File nhị phân: không đổi xuống dòng, không diff. (Git không hiểu mẫu dạng *.{png,jpg} nên mỗi đuôi một dòng.)
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary
+*.woff binary
+*.woff2 binary
+*.pdf binary
