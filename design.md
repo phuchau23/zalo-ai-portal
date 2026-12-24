@@ -173,3 +173,40 @@ tự chế kiểu khác cạnh mọi tiêu đề (bộ minh hoạ `IconTile` ở
 ## Cho phép khác nhau giữa các trang
 
 Bố cục bên trong vùng làm việc (lịch, hộp thư, bảng, biểu đồ). **Phải giống nhau:** logo, màu, chữ, nút, thanh bên, tiêu đề trang.
+
+### Văn phòng Zalo cá nhân (giao diện 2, 2026-12-23 — bản thiết kế `docs/office/HANDOFF.md` ở repo BE)
+
+Tab **Văn phòng** của `/zalo-personal` là ngoại lệ đã duyệt, chỉ trong trang này (code: `src/app/(dashboard)/zalo-personal/office/`,
+`src/lib/office/`):
+
+- **Nền chấm 22px** dưới sân khấu (như mặt bàn làm việc), **robot nhấp nhô** (`of-float`), chớp mắt, gõ phím, đóng dấu… — chuyển động ở
+  đây là thông tin (robot ở quầy nào, đang làm gì), không phải trang trí. Mọi keyframe tiền tố `of-` trong `office/office.css`.
+  `prefers-reduced-motion` → tắt hết hoạt cảnh và đường đi (robot nhảy thẳng tới chỗ).
+- Trang **chiếm trọn tấm nội dung** (không lề, không đầu trang) trên máy tính; tên trang nằm trong viên tab trên trái. Điện thoại vẫn có
+  đầu trang như mọi trang.
+- Máy tính: **nền chấm cuộn được như một trang dài** (chủ dự án chốt 2026-12-23). Văn phòng cao đúng một màn; bấm tab khác (Thêm số /
+  Đang chăm sóc / Báo cáo) thì **thẻ lớn** của tab đó (bo 24px, `IconTile` + tiêu đề + một dòng ngắn + X; ôm vừa nội dung, nền chấm lộ
+  ra bên dưới — khung bọc của thẻ cuối cao ít nhất một màn để vẫn lướt tới được) hiện DƯỚI văn phòng và trang
+  lướt tới; thẻ đã mở ở lại theo thứ tự tab, cách nhau đúng chiều cao thanh trên. Thanh tab đứng yên, tô sáng theo khu đang xem; nội
+  dung mờ dần khi chạy dưới thanh. Thẻ thông tin bên phải giữ nguyên khi cuộn (thẻ lớn chừa chỗ cho nó). Thứ gì dính (`sticky`) trong
+  thẻ lớn phải nằm dưới thanh (≥ 88px).
+- **Theo giao diện Kính trong / Cổ điển** (`useGlass()`), như phần Kính ở trên: viên trên thanh và chip trạng thái = `glassBar`, viên
+  bấm được = `glassControl`, thẻ lớn và thẻ bên phải = `glass-card`; Cổ điển thì nền trắng đặc + `shadow-float`. Hoạt cảnh mở thẻ chỉ
+  trượt (`of-panel`), không làm mờ, vì kính nằm trong.
+- **Bên trong thẻ lớn — thẻ đã là khung, không lồng khung nữa** (prop `embedded`; 2026-12-23 chủ dự án: "UI đẹp hơn"). Bố cục theo
+  bề rộng THẺ (container query `@container`, vì thẻ bên phải làm thẻ hẹp lại), không theo màn hình:
+  - *Thêm số* = **bàn soạn**: dải kính xanh trời "Bot sẽ làm gì" 4 bước chạy ngang nối một đường (hẹp: dọc) → hai cột: dán số (đếm dòng ở
+    góc ô) + Xem trước ngay dưới | giao cho nick, nguồn, ghi chú, người giới thiệu → chân thẻ: ô xác nhận + nút chính cùng hàng.
+  - *Đang chăm sóc* = bộ lọc thành **một hàng viên** trên đầu (trạng thái có số đếm; ô chọn nhân viên / đợt / nick dạng viên bên phải),
+    bảng dùng hết bề ngang (cột Bước và Tiềm năng riêng), dòng ngăn bằng vạch mảnh. Ngoài văn phòng (trang chi tiết nick, điện thoại)
+    vẫn là cột bộ lọc `FilterLayout` như mọi trang danh sách.
+  - *Báo cáo* = **bento 3 ô không đều** bằng `StatCard` (chanh `emphasis` "Đã trả lời" rộng nhất; "Liên lạc được x/y"; "Cần gọi điện"
+    tô đào khi > 0 kèm link danh sách gọi) → "Các đợt" mỗi đợt MỘT dòng (đợt nào | thanh phễu + chú thích | % trả lời | nút).
+- **Chữ ít**: mỗi gợi ý một dòng; chú thích dài chuyển vào `title` (rê chuột) + `sr-only`; nhóm số bằng 0 và bộ lọc không có người thì
+  ẩn (trừ nhóm chính và mục đang chọn).
+- **Chanh** chỉ ở Quầy đặt lịch (ô lịch, thanh "Thành khách") và logo; **xanh Zalo** chỉ cho thứ thuộc Zalo (nút kết nối nick, bong bóng
+  tin). Màu cảnh viết OKLCH, chữ ≥ 12px, nhãn một dòng (cắt bằng dấu …), tiền ghi đủ "4.350 đ".
+- Thẻ thông tin bên phải (384px) chỉ mở khi bấm khu / robot / điện thoại; đóng bằng X, bấm chỗ trống hoặc Esc. Mở thẻ chỉ thu nhỏ + dịch
+  sân khấu bằng `transform`, không đổi kích thước thật (robot không chạy lại). Màn hẹp (< 960px vùng nội dung) thẻ phủ lên, không thu,
+  và bắt đầu dưới thanh tab để tab luôn bấm được.
+- Thanh trên gọn dần theo chỗ trống: bỏ tên trang → bỏ viên số liệu → bỏ biểu tượng tab → "Chăm sóc" → nút "Thêm số" chỉ còn dấu +.

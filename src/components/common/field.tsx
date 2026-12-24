@@ -30,7 +30,7 @@ export function Field({
         </p>
       ) : (
         hint && (
-          <p id={`${id}-hint`} className="text-sm text-muted-foreground">
+          <p id={`${id}-hint`} className="text-sm text-pretty text-muted-foreground">
             {hint}
           </p>
         )

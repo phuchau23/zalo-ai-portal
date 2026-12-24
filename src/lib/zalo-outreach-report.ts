@@ -45,12 +45,18 @@ export function reportParts(r: BatchReport): ReportPart[] {
   return parts.filter((p, i) => i < 3 || p.value > 0);
 }
 
+/** Tỷ lệ trả lời (%) trên số liên lạc được, làm tròn; chưa liên lạc được ai → null (không có tỷ lệ, khác 0%). */
+export function replyRate(r: { reached?: number | null; replied?: number | null }): number | null {
+  const reached = n(r.reached);
+  return reached === 0 ? null : Math.round((n(r.replied) * 100) / reached);
+}
+
 /** "Liên lạc được 15/20 số · tỷ lệ trả lời 40%". Chưa liên lạc được ai → không có tỷ lệ. */
 export function reachLine(r: Pick<BatchReport, "total" | "reached" | "replied">): string {
   const total = n(r.total);
-  const reached = n(r.reached);
-  if (reached === 0) return total > 0 ? `Chưa liên lạc được số nào trong ${total} số` : "Đợt không còn số nào";
-  return `Liên lạc được ${reached}/${total} số · tỷ lệ trả lời ${Math.round((n(r.replied) * 100) / reached)}%`;
+  const rate = replyRate(r);
+  if (rate === null) return total > 0 ? `Chưa liên lạc được số nào trong ${total} số` : "Đợt không còn số nào";
+  return `Liên lạc được ${n(r.reached)}/${total} số · tỷ lệ trả lời ${rate}%`;
 }
 
 /** Tiêu đề một đợt: "12/12 08:15 · Khách cũ (chị Lan) · 20 số". */
