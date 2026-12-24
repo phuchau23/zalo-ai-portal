@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { batchTitle, reachLine, reportParts, reportTotals, telegramStatus, type BatchReport } from "./zalo-outreach-report";
+import { batchTitle, reachLine, replyRate, reportParts, reportTotals, telegramStatus, type BatchReport } from "./zalo-outreach-report";
 
 function report(patch: Partial<BatchReport> = {}): BatchReport {
   return {
@@ -53,6 +53,19 @@ describe("reachLine", () => {
   it("has no rate before anyone is reached", () => {
     expect(reachLine({ total: 5, reached: 0, replied: 0 })).toBe("Chưa liên lạc được số nào trong 5 số");
     expect(reachLine({ total: 0, reached: 0, replied: 0 })).toBe("Đợt không còn số nào");
+  });
+});
+
+describe("replyRate", () => {
+  it("is replied over reached, rounded", () => {
+    expect(replyRate({ reached: 3, replied: 1 })).toBe(33);
+    expect(replyRate({ reached: 4, replied: 3 })).toBe(75);
+    expect(replyRate({ reached: 2, replied: 0 })).toBe(0);
+  });
+
+  it("is null, not 0, before anyone is reached", () => {
+    expect(replyRate({ reached: 0, replied: 0 })).toBeNull();
+    expect(replyRate({ reached: null, replied: 2 })).toBeNull();
   });
 });
 
