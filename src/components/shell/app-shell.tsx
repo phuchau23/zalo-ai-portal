@@ -24,9 +24,12 @@ import { useNavCounts } from "./use-nav-counts";
 
 const collapsedKey = "sidebar:collapsed";
 
-/** Trang chiếm trọn tấm nội dung, không lề, không giới hạn bề rộng (kiểu ứng dụng nhắn tin). */
+/**
+ * Trang chiếm trọn tấm nội dung, không lề, không giới hạn bề rộng: Hộp thư (kiểu ứng dụng nhắn tin) và Zalo cá nhân (văn phòng
+ * isometric chiếm cả vùng bên phải menu; các tab khác của trang tự thêm lề).
+ */
 function isFullBleed(pathname: string) {
-  return pathname === "/inbox";
+  return pathname === "/inbox" || pathname === "/zalo-personal";
 }
 
 /**
@@ -50,7 +53,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const roomy = useMediaQuery("(min-width: 1600px)");
   // Trang kiểu nhắn tin trên màn chưa đủ rộng: tự thu thanh bên thành dải biểu tượng để khung chat rộng hơn
   // (không đổi lựa chọn đã lưu của người dùng; bấm ghim thì mở lại cho tới khi rời trang).
-  const autoRail = fullBleed && !roomy && !pinnedOpen;
+  const chatPage = pathname === "/inbox";
+  const autoRail = chatPage && !roomy && !pinnedOpen;
   const sidebarCollapsed = collapsed || autoRail;
 
   // Trang /admin (super admin) và /account (đổi mật khẩu) không cần doanh nghiệp đang hoạt động.
@@ -87,8 +91,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   // Rời trang nhắn tin thì bỏ ghim tạm.
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- đặt lại theo trang đang mở
-    if (!fullBleed) setPinnedOpen(false);
-  }, [fullBleed]);
+    if (!chatPage) setPinnedOpen(false);
+  }, [chatPage]);
 
   // Ctrl+B / Cmd+B: thu gọn hoặc mở rộng thanh bên.
   useEffect(() => {

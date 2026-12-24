@@ -1,0 +1,454 @@
+/*
+ * Văn phòng Zalo cá nhân (giao diện 2) — hoạt ảnh robot và cảnh, port nguyên từ bản mẫu `docs/office/index.html`.
+ * Mọi lớp và keyframes có tiền tố `of-` để không đụng globals.css (Next.js không gỡ CSS toàn cục khi rời trang).
+ * Màu `--of-*` là màu cố định của hình minh hoạ: văn phòng giữ nguyên sắc sáng cả ở chế độ tối.
+ */
+:root {
+  --of-slow: oklch(0.62 0.13 85);
+  --of-sleep: oklch(0.62 0.03 250);
+  --of-card: oklch(0.998 0.0015 250);
+  --of-ink: oklch(0.2 0.016 262);
+  --of-butter: oklch(0.95 0.085 98);
+  --of-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.of-rb .of-arm,
+.of-rb .of-head,
+.of-rb .of-body,
+.of-rb .of-eyes,
+.of-rb .of-float {
+  transform-box: view-box;
+}
+.of-rb .of-armL {
+  transform-origin: 4.9px 21.5px;
+}
+.of-rb .of-armR {
+  transform-origin: 35.1px 21.5px;
+}
+.of-rb .of-head {
+  transform-origin: 20px 24px;
+}
+.of-rb .of-body {
+  transform-origin: 20px 40px;
+}
+.of-rb .of-eyes {
+  transform-origin: 20px 17.2px;
+  animation: of-rbBlink calc(5s * var(--k, 1)) infinite;
+}
+.of-rb-type .of-armL {
+  animation: of-typeL calc(0.46s * var(--k, 1)) ease-in-out infinite;
+}
+.of-rb-type .of-armR {
+  animation: of-typeR calc(0.46s * var(--k, 1)) ease-in-out calc(0.23s * var(--k, 1)) infinite;
+}
+.of-rb-type .of-head {
+  animation: of-look calc(4.5s * var(--k, 1)) ease-in-out infinite;
+}
+.of-rb-type .of-body {
+  animation: of-bob calc(0.92s * var(--k, 1)) ease-in-out infinite;
+}
+.of-rb-stamp .of-armR {
+  animation: of-stamp calc(1.6s * var(--k, 1)) var(--of-ease) infinite;
+}
+.of-rb-stamp .of-body {
+  animation: of-bob calc(1.6s * var(--k, 1)) ease-in-out infinite;
+}
+.of-rb-give .of-armR {
+  animation: of-give calc(2.4s * var(--k, 1)) ease-in-out infinite;
+}
+.of-rb-give .of-head {
+  animation: of-look calc(2.4s * var(--k, 1)) ease-in-out infinite;
+}
+.of-rb-place .of-armR {
+  animation: of-place calc(2s * var(--k, 1)) ease-in-out infinite;
+}
+.of-rb-place .of-armL {
+  animation: of-placeL calc(2s * var(--k, 1)) ease-in-out infinite;
+}
+.of-rb-place .of-body {
+  animation: of-bob calc(1s * var(--k, 1)) ease-in-out infinite;
+}
+.of-rb-note .of-armR {
+  animation: of-note calc(2.2s * var(--k, 1)) ease-in-out infinite;
+}
+.of-rb-note .of-head {
+  animation: of-scan calc(4.4s * var(--k, 1)) ease-in-out infinite;
+}
+.of-rb-walk .of-armL {
+  animation: of-swingL 0.5s ease-in-out infinite;
+}
+.of-rb-walk .of-armR {
+  animation: of-swingR 0.5s ease-in-out infinite;
+}
+.of-rb-walk .of-body {
+  animation: of-bob 0.25s ease-in-out infinite;
+}
+.of-rb-sip .of-armR {
+  animation: of-sip 5s ease-in-out infinite;
+}
+.of-rb-sleep .of-body {
+  animation: of-breathe 3.2s ease-in-out infinite;
+}
+.of-rb-wait .of-head {
+  animation: of-scan 3s ease-in-out infinite;
+}
+.of-rb .of-float {
+  animation: of-float 2.8s ease-in-out infinite;
+}
+.of-rb-walk .of-float,
+.of-rb-sleep .of-float {
+  animation: none;
+}
+.of-rb .of-thr {
+  animation: of-corePulse 1.4s ease-in-out infinite;
+}
+.of-corePulse {
+  animation: of-corePulse 2.6s ease-in-out infinite;
+}
+
+/* Lớp tiện ích dùng trong JSX */
+.of-blink {
+  animation: of-blink 1.6s var(--of-ease) infinite;
+}
+.of-slowblink {
+  animation: of-slowblink 2.4s linear infinite;
+}
+.of-zzz {
+  animation: of-zzz 3.2s linear infinite;
+}
+.of-ping {
+  animation: of-ping 1.8s var(--of-ease) infinite;
+}
+.of-drawer {
+  animation: of-drawer 0.35s var(--of-ease);
+}
+.of-sheet {
+  animation: of-sheet 0.35s var(--of-ease);
+}
+.of-panel {
+  animation: of-panel 0.35s var(--of-ease);
+}
+.of-toast {
+  animation: of-toast 0.35s var(--of-ease);
+}
+.of-noscroll {
+  scrollbar-width: thin;
+}
+.of-noscroll::-webkit-scrollbar {
+  height: 6px;
+}
+.of-noscroll::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 9px;
+}
+
+@keyframes of-blink {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+@keyframes of-slowblink {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.3;
+  }
+}
+@keyframes of-zzz {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0);
+  }
+  25% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(10px, -22px);
+  }
+}
+@keyframes of-belt {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0);
+  }
+  12% {
+    opacity: 1;
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(97px, 48.5px);
+  }
+}
+@keyframes of-rise {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0);
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(0, -26px);
+  }
+}
+@keyframes of-rbBlink {
+  0%,
+  94%,
+  100% {
+    transform: scaleY(1);
+  }
+  96% {
+    transform: scaleY(0.15);
+  }
+}
+@keyframes of-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-1.8px);
+  }
+}
+@keyframes of-typeL {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  50% {
+    transform: rotate(18deg) translateY(-1px);
+  }
+}
+@keyframes of-typeR {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  50% {
+    transform: rotate(-18deg) translateY(-1px);
+  }
+}
+@keyframes of-look {
+  0%,
+  68%,
+  100% {
+    transform: rotate(0);
+  }
+  76%,
+  90% {
+    transform: translateX(1.2px) rotate(6deg);
+  }
+}
+@keyframes of-scan {
+  0%,
+  100% {
+    transform: rotate(-6deg);
+  }
+  50% {
+    transform: rotate(6deg);
+  }
+}
+@keyframes of-stamp {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  35%,
+  48% {
+    transform: rotate(-150deg);
+  }
+  60% {
+    transform: rotate(-8deg);
+  }
+  68% {
+    transform: rotate(-22deg);
+  }
+  80% {
+    transform: rotate(0);
+  }
+}
+@keyframes of-give {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  25%,
+  70% {
+    transform: rotate(-78deg);
+  }
+  90% {
+    transform: rotate(0);
+  }
+}
+@keyframes of-place {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  30% {
+    transform: rotate(-55deg);
+  }
+  55% {
+    transform: rotate(-25deg) translateY(2px);
+  }
+  80% {
+    transform: rotate(0);
+  }
+}
+@keyframes of-placeL {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  30% {
+    transform: rotate(30deg);
+  }
+  55% {
+    transform: rotate(12deg);
+  }
+}
+@keyframes of-note {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  30% {
+    transform: rotate(-130deg);
+  }
+  42% {
+    transform: rotate(-112deg);
+  }
+  54% {
+    transform: rotate(-130deg);
+  }
+  82% {
+    transform: rotate(0);
+  }
+}
+@keyframes of-sip {
+  0%,
+  58%,
+  100% {
+    transform: rotate(0);
+  }
+  70%,
+  84% {
+    transform: rotate(118deg);
+  }
+}
+@keyframes of-swingL {
+  0%,
+  100% {
+    transform: rotate(14deg);
+  }
+  50% {
+    transform: rotate(-14deg);
+  }
+}
+@keyframes of-swingR {
+  0%,
+  100% {
+    transform: rotate(-14deg);
+  }
+  50% {
+    transform: rotate(14deg);
+  }
+}
+@keyframes of-breathe {
+  0%,
+  100% {
+    transform: scaleY(1);
+  }
+  50% {
+    transform: scaleY(1.035);
+  }
+}
+@keyframes of-corePulse {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+@keyframes of-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-1.6px);
+  }
+}
+@keyframes of-ping {
+  0% {
+    box-shadow: 0 0 0 0 oklch(0.567 0.239 260.5 / 0.45);
+  }
+  70% {
+    box-shadow: 0 0 0 12px oklch(0.567 0.239 260.5 / 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 oklch(0.567 0.239 260.5 / 0);
+  }
+}
+@keyframes of-drawer {
+  from {
+    transform: translateX(24px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+/* Chỉ trượt, không mờ dần: thẻ lớn có thể là kính (design.md § Kính — mờ dần làm kính "nhảy"). */
+@keyframes of-panel {
+  from {
+    transform: translateY(24px);
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes of-sheet {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+@keyframes of-toast {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Giảm chuyển động: tắt mọi hoạt ảnh lặp và chuyển cảnh trong văn phòng (robot đứng yên, đổi chỗ tức thì). */
+@media (prefers-reduced-motion: reduce) {
+  .of-root *,
+  .of-root *::before,
+  .of-root *::after,
+  .of-rb,
+  .of-rb * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

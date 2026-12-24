@@ -3,6 +3,7 @@
 import { useEffect, useId, useState, type FormEvent } from "react";
 import { CircleAlert, CircleCheck, Eye, ListChecks, LoaderCircle, Plus, Send, Shuffle, Smartphone, TriangleAlert, UserRound, type LucideIcon } from "lucide-react";
 import { Field, describedBy } from "@/components/common/field";
+import { useGlass } from "@/components/common/glass";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -25,7 +26,7 @@ import {
   type OutreachOrigin,
 } from "@/lib/zalo-outreach";
 import { allocatedTotal, allocationRows, batchAssignment, defaultAssignMode, type AssignMode } from "@/lib/zalo-personal-hub";
-import { AllocationBars } from "./nick-visuals";
+import { AllocationBars, NickTile } from "./nick-visuals";
 
 type Result = Schemas["OutreachBatchResponse"];
 
@@ -35,12 +36,15 @@ export type NickChoice = { id: string; name: string; receiving: boolean; reason:
 /** Chờ người dùng ngừng gõ rồi mới hỏi BE xem trước. */
 const previewDelayMs = 700;
 
+/**
+ * Bot làm gì sau khi bấm Bắt đầu — 4 bước ngắn (chi tiết: docs/ZALO-PERSONAL-PLAN.md mục 6 ở repo BE). Luật "mỗi số liên hệ một
+ * lần, 90 ngày không dán lại" hiện đúng lúc cần: ô Xem trước liệt kê số bị bỏ qua kèm lý do và ngày dán lại được.
+ */
 const nextSteps = [
-  "Tìm Zalo theo SĐT.",
-  "Nhắn chào xin phép trước (viết riêng từng người, báo là trợ lý AI, không gửi giá), vài phút sau mời kết bạn. Khách chặn tin người lạ thì mời kết bạn kèm lời chào.",
-  "Khách chấp nhận kết bạn thì một tin cảm ơn và giới thiệu bên mình; khách trả lời thì bot tư vấn, chốt lịch.",
-  "Mỗi người chỉ được chủ động liên hệ một lần. Từ chối thì không bao giờ liên hệ lại; số đã liên hệ không dán lại được trong 90 ngày.",
-  "24 giờ không trả lời thì vào danh sách Cần gọi điện (trang Cần chăm sóc), bot không nhắn lại; trả lời muộn thì bot tư vấn tiếp và báo Telegram.",
+  "Tìm Zalo theo số",
+  "Nhắn chào (báo là trợ lý AI), vài phút sau mời kết bạn",
+  "Khách trả lời → bot tư vấn, chốt lịch",
+  "Im lặng 24 giờ → vào danh sách gọi điện",
 ];
 
 type Preview = { key: string; data?: Result; problem?: ApiProblem };
@@ -52,6 +56,9 @@ type PreviewBody = { phones: string; origin: string; distribute: boolean; connec
  * người giới thiệu, ô xác nhận bắt buộc. Giao cho ai: **chia tự động** cho các nick đang chạy (BE chia theo sức từng nick để cùng xong
  * một lúc; người đã quen nick nào giữ nick đó) hoặc **một nick**. Xem trước trực tiếp (gọi BE với `dryRun`: không lưu gì, không cần
  * xác nhận) mỗi khi danh sách hoặc cách chia đổi. Kết quả: số nhận, số bỏ qua kèm lý do, mỗi nick nhận bao nhiêu.
+ * Bố cục "bàn soạn" theo bề rộng khung (container query, vì thẻ bên phải của văn phòng làm thẻ hẹp lại): dải 4 bước bot làm ở
+ * trên; dưới là hai cột — dán số + xem trước | giao cho ai, nguồn, ghi chú, người giới thiệu; chân là ô xác nhận + nút Bắt đầu.
+ * `embedded`: nằm trong thẻ lớn của văn phòng (máy tính) — form không tự bọc thẻ.
  */
 export function AddPhones({
   nicks,
@@ -59,6 +66,7 @@ export function AddPhones({
   presetNickId = null,
   onCreated,
   onShowBatch,
+  embedded = false,
 }: {
   nicks: NickChoice[];
   noNick: boolean;
@@ -66,8 +74,10 @@ export function AddPhones({
   presetNickId?: string | null;
   onCreated: () => void;
   onShowBatch: (batchId: string) => void;
+  embedded?: boolean;
 }) {
   const id = useId();
+  const glass = useGlass();
   const receiving = nicks.filter((n) => n.receiving);
   const receivingIds = receiving.map((n) => n.id);
   const preset = presetNickId && nicks.some((n) => n.id === presetNickId) ? presetNickId : null;
@@ -176,171 +186,186 @@ export function AddPhones({
   }
 
   const nameOf = (connectionId: string) => nicks.find((n) => n.id === connectionId)?.name;
-  const previewPanel = (variant: "inline" | "card") => (
-    <PreviewPanel
-      id={`${id}-preview-${variant}`}
-      variant={variant}
-      show={canPreview}
-      pending={previewPending}
-      preview={preview}
-      distribute={assignment.distribute}
-      nameOf={nameOf}
-    />
-  );
 
   return (
-    <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
-      <div className="flex min-w-0 flex-col gap-4">
-        {result && <BatchResult result={result} nameOf={nameOf} onShow={onShowBatch} onAnother={() => setResult(null)} />}
+    <div className="@container flex flex-col gap-5">
+      {result && <BatchResult result={result} nameOf={nameOf} onShow={onShowBatch} onAnother={() => setResult(null)} />}
 
-        <form noValidate onSubmit={(e) => void submit(e)} className="surface flex flex-col gap-5 rounded-2xl p-4 md:p-5" aria-label="Thêm số điện thoại">
-          {otherError && (
-            <Alert variant="destructive">
-              <CircleAlert aria-hidden />
-              <AlertDescription>{otherError}</AlertDescription>
-            </Alert>
-          )}
-          {noNick && (
-            <Alert variant="warning">
-              <Smartphone aria-hidden />
-              <AlertDescription>Cần kết nối ít nhất một nick Zalo cá nhân trước khi dán số (tab Tổng quan → Thêm nick).</AlertDescription>
-            </Alert>
-          )}
+      <form
+        noValidate
+        onSubmit={(e) => void submit(e)}
+        className={cn("flex flex-col gap-6", !embedded && "surface rounded-2xl p-4 md:p-5")}
+        aria-label="Thêm số điện thoại"
+      >
+        {otherError && (
+          <Alert variant="destructive">
+            <CircleAlert aria-hidden />
+            <AlertDescription>{otherError}</AlertDescription>
+          </Alert>
+        )}
+        {noNick && (
+          <Alert variant="warning">
+            <Smartphone aria-hidden />
+            <AlertDescription>Kết nối một nick Zalo cá nhân trước khi dán số (tab Văn phòng → Tủ điện thoại).</AlertDescription>
+          </Alert>
+        )}
 
-          <Field
-            id={`${id}-phones`}
-            label="Số điện thoại"
-            hint={`Mỗi dòng một số, có thể thêm tên sau dấu phẩy. Số sai định dạng hoặc trùng tự bỏ qua. Tối đa ${maxPhonesPerBatch} số mỗi lần.`}
-            error={phonesError}
-          >
-            <Textarea
+        <BotSteps id={`${id}-next`} glass={glass} />
+
+        {/* Bàn soạn: trái = dán số + xem trước ngay dưới (thấy kết quả chỗ vừa dán); phải = giao cho ai, nguồn, ghi chú. */}
+        <div className="grid items-start gap-x-8 gap-y-6 @[40rem]:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+          <div className="flex min-w-0 flex-col gap-4">
+            <Field
               id={`${id}-phones`}
-              value={phones}
-              rows={8}
-              maxLength={60_000}
-              disabled={busy}
-              spellCheck={false}
-              autoComplete="off"
-              placeholder={"0912345678, chị Hoa\n0987654321\n0903 111 222, anh Nam"}
-              onChange={(e) => {
-                setPhones(e.target.value);
-                edit();
-              }}
-              aria-invalid={Boolean(phonesError)}
-              aria-describedby={describedBy(`${id}-phones`, phonesError, true)}
-              className="max-h-80 min-h-44 overflow-y-auto font-mono text-sm tabular-nums"
-            />
-          </Field>
-          <p className={cn("-mt-3 text-xs", tooMany ? "font-medium text-destructive" : "text-muted-foreground")} aria-live="polite">
-            Đã dán <span className="tabular font-semibold">{count}</span> dòng
-          </p>
-
-          {nicks.length > 1 ? (
-            <fieldset className="flex flex-col gap-3" aria-describedby={assignError ? `${id}-assign-error` : undefined}>
-              <legend className="mb-1 text-sm font-medium">Giao cho nick nào</legend>
-              <RadioGroup
-                value={mode}
-                onValueChange={(v) => {
-                  setModeChoice(v === "auto" ? "auto" : "single");
-                  edit();
-                }}
-                className="grid gap-3 sm:grid-cols-2"
-                disabled={busy}
-                aria-label="Cách giao số cho nick"
-              >
-                <ModeCard
-                  id={`${id}-mode-auto`}
-                  value="auto"
-                  active={mode === "auto"}
-                  disabled={receiving.length === 0}
-                  icon={Shuffle}
-                  title="Chia tự động cho các nick"
-                  text={
-                    receiving.length === 0
-                      ? "Chưa có nick nào đang chạy để chia."
-                      : "Nick khỏe nhận nhiều hơn để cùng xong một lúc. Người đã quen nick nào giữ nick đó."
-                  }
+              label="Số điện thoại"
+              hint={`Mỗi dòng một số, tên sau dấu phẩy. Tối đa ${maxPhonesPerBatch} số.`}
+              error={phonesError}
+            >
+              <div className="relative">
+                <Textarea
+                  id={`${id}-phones`}
+                  value={phones}
+                  rows={10}
+                  maxLength={60_000}
+                  disabled={busy}
+                  spellCheck={false}
+                  autoComplete="off"
+                  placeholder={"0912345678, chị Hoa\n0987654321\n0903 111 222, anh Nam"}
+                  onChange={(e) => {
+                    setPhones(e.target.value);
+                    edit();
+                  }}
+                  aria-invalid={Boolean(phonesError)}
+                  aria-describedby={describedBy(`${id}-phones`, phonesError, true)}
+                  className="max-h-96 min-h-60 overflow-y-auto pr-24 font-mono text-sm leading-6 tabular-nums"
                 />
-                <ModeCard
-                  id={`${id}-mode-single`}
-                  value="single"
-                  active={mode === "single"}
-                  icon={UserRound}
-                  title="Giao cho một nick"
-                  text="Một nick tìm và nhắn hết danh sách này."
-                />
-              </RadioGroup>
-
-              {mode === "auto" ? (
-                <div className="flex flex-col gap-1.5 rounded-xl bg-muted/50 p-3">
-                  <p className="text-xs text-muted-foreground">Chia cho các nick đang chạy (bỏ tick để không chia cho nick đó):</p>
-                  <ul className="flex flex-col">
-                    {nicks.map((n) => (
-                      <li key={n.id}>
-                        <label
-                          htmlFor={`${id}-pick-${n.id}`}
-                          className={cn(
-                            "flex min-h-11 items-center gap-3 rounded-lg px-1 text-sm sm:min-h-9",
-                            n.receiving ? "cursor-pointer" : "cursor-not-allowed text-muted-foreground",
-                          )}
-                        >
-                          <Checkbox
-                            id={`${id}-pick-${n.id}`}
-                            checked={n.receiving && !unpicked.includes(n.id)}
-                            disabled={busy || !n.receiving}
-                            onCheckedChange={(v) => togglePicked(n.id, v === true)}
-                          />
-                          <span className="min-w-0 flex-1 truncate font-medium">{n.name}</span>
-                          {!n.receiving && <span className="shrink-0 text-xs">{n.reason ?? "Không nhận số"}</span>}
-                        </label>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ) : (
-                <Field id={`${id}-nick`} label="Nick phụ trách" hint="Nick đang dừng vẫn nhận được: số sẽ chờ tới khi nick chạy lại." error={errors.connectionId}>
-                  <Select
-                    value={single}
-                    onValueChange={(v) => {
-                      setSingleChoice(v);
-                      edit();
-                    }}
-                    disabled={busy}
-                  >
-                    <SelectTrigger id={`${id}-nick`} className="h-11 w-full bg-card sm:h-10 sm:max-w-sm">
-                      <SelectValue placeholder="Chọn nick" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {nicks.map((n) => (
-                        <SelectItem key={n.id} value={n.id}>
-                          {n.receiving ? n.name : `${n.name} (${(n.reason ?? "đang dừng").toLowerCase()})`}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </Field>
-              )}
-              {assignError && count > 0 && (
-                <p id={`${id}-assign-error`} className="flex items-center gap-1.5 text-sm text-destructive">
-                  <CircleAlert className="size-3.5 shrink-0" aria-hidden />
-                  {assignError}
+                {/* Đếm dòng ở góc ô dán: thấy ngay mình dán được bao nhiêu. */}
+                <p
+                  aria-live="polite"
+                  className={cn(
+                    "pointer-events-none absolute top-2.5 right-3 flex items-baseline gap-1 rounded-full px-2.5 py-1 text-xs",
+                    tooMany ? "bg-destructive/10 font-medium text-destructive" : "bg-muted text-muted-foreground",
+                  )}
+                >
+                  <span className="sr-only">Đã dán </span>
+                  <span className="tabular font-semibold text-foreground">{count}</span> dòng
                 </p>
-              )}
-            </fieldset>
-          ) : (
-            nicks.length === 1 && (
-              <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
-                <span className="text-muted-foreground">Nick phụ trách:</span>
-                <span className="font-medium">{nicks[0].name}</span>
-                {!nicks[0].receiving && <span className="text-xs text-warning">({nicks[0].reason ?? "đang dừng"} — số sẽ chờ tới khi nick chạy lại)</span>}
-              </p>
-            )
-          )}
+              </div>
+            </Field>
+            <PreviewPanel
+              id={`${id}-preview`}
+              show={canPreview}
+              pending={previewPending}
+              preview={preview}
+              distribute={assignment.distribute}
+              nameOf={nameOf}
+            />
+          </div>
 
-          {/* Màn hẹp: xem trước ngay dưới phần chọn nick. Màn rộng: ở cột phải, đứng yên khi cuộn. */}
-          <div className="lg:hidden">{previewPanel("inline")}</div>
+          <div className="flex min-w-0 flex-col gap-5">
+            {nicks.length > 1 ? (
+              <fieldset className="flex flex-col gap-3" aria-describedby={assignError ? `${id}-assign-error` : undefined}>
+                <legend className="mb-1 text-sm font-medium">Giao cho nick nào</legend>
+                <RadioGroup
+                  value={mode}
+                  onValueChange={(v) => {
+                    setModeChoice(v === "auto" ? "auto" : "single");
+                    edit();
+                  }}
+                  className="grid gap-2.5 @lg:grid-cols-2"
+                  disabled={busy}
+                  aria-label="Cách giao số cho nick"
+                >
+                  <ModeCard
+                    id={`${id}-mode-auto`}
+                    value="auto"
+                    active={mode === "auto"}
+                    disabled={receiving.length === 0}
+                    icon={Shuffle}
+                    title="Chia tự động"
+                    text={receiving.length === 0 ? "Chưa có nick nào đang chạy để chia." : "Nick khỏe nhận nhiều hơn, người quen nick nào giữ nick đó."}
+                  />
+                  <ModeCard
+                    id={`${id}-mode-single`}
+                    value="single"
+                    active={mode === "single"}
+                    icon={UserRound}
+                    title="Giao cho một nick"
+                    text="Một nick nhắn hết danh sách."
+                  />
+                </RadioGroup>
 
-          <div className="grid gap-4 sm:grid-cols-2">
+                {mode === "auto" ? (
+                  <div className="flex flex-col gap-1 rounded-xl bg-muted/50 p-2.5">
+                    <p className="px-1 text-xs text-muted-foreground">Bỏ tick nick không muốn chia:</p>
+                    <ul className="flex flex-col">
+                      {nicks.map((n) => (
+                        <li key={n.id}>
+                          <label
+                            htmlFor={`${id}-pick-${n.id}`}
+                            className={cn(
+                              "flex min-h-11 items-center gap-3 rounded-lg px-1 text-sm sm:min-h-9",
+                              n.receiving ? "cursor-pointer" : "cursor-not-allowed text-muted-foreground",
+                            )}
+                          >
+                            <Checkbox
+                              id={`${id}-pick-${n.id}`}
+                              checked={n.receiving && !unpicked.includes(n.id)}
+                              disabled={busy || !n.receiving}
+                              onCheckedChange={(v) => togglePicked(n.id, v === true)}
+                            />
+                            <span className="min-w-0 flex-1 truncate font-medium">{n.name}</span>
+                            {!n.receiving && <span className="shrink-0 text-xs">{n.reason ?? "Không nhận số"}</span>}
+                          </label>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : (
+                  <Field id={`${id}-nick`} label="Nick phụ trách" hint="Nick đang dừng: số chờ tới khi nick chạy lại." error={errors.connectionId}>
+                    <Select
+                      value={single}
+                      onValueChange={(v) => {
+                        setSingleChoice(v);
+                        edit();
+                      }}
+                      disabled={busy}
+                    >
+                      <SelectTrigger id={`${id}-nick`} className="h-11 w-full bg-card sm:h-10">
+                        <SelectValue placeholder="Chọn nick" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {nicks.map((n) => (
+                          <SelectItem key={n.id} value={n.id}>
+                            {n.receiving ? n.name : `${n.name} (${(n.reason ?? "đang dừng").toLowerCase()})`}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </Field>
+                )}
+                {assignError && count > 0 && (
+                  <p id={`${id}-assign-error`} className="flex items-center gap-1.5 text-sm text-destructive">
+                    <CircleAlert className="size-3.5 shrink-0" aria-hidden />
+                    {assignError}
+                  </p>
+                )}
+              </fieldset>
+            ) : (
+              nicks.length === 1 && (
+                <div className="flex flex-col gap-2">
+                  <p className="text-sm font-medium">Nick phụ trách</p>
+                  <p className="flex items-center gap-2.5 text-sm">
+                    <NickTile name={nicks[0].name} size="sm" />
+                    <span className="min-w-0 truncate font-medium">{nicks[0].name}</span>
+                    {!nicks[0].receiving && (
+                      <span className="text-xs text-warning">({nicks[0].reason ?? "đang dừng"} — số chờ tới khi nick chạy lại)</span>
+                    )}
+                  </p>
+                </div>
+              )
+            )}
+
             <Field id={`${id}-origin`} label="Những người này là" hint={originInfo?.hint} error={errors.origin}>
               <Select value={origin} onValueChange={(v) => setOrigin(v as OutreachOrigin)} disabled={busy}>
                 <SelectTrigger id={`${id}-origin`} className="h-11 w-full bg-card sm:h-10" aria-invalid={Boolean(errors.origin)}>
@@ -355,71 +380,69 @@ export function AddPhones({
                 </SelectContent>
               </Select>
             </Field>
+
+            <Field id={`${id}-note`} label="Ghi chú cho AI (không bắt buộc)" hint="Nhu cầu chung của cả đợt, vd “quan tâm liệu trình giảm mỡ bụng”." error={errors.note}>
+              <Textarea
+                id={`${id}-note`}
+                value={note}
+                rows={2}
+                maxLength={500}
+                disabled={busy}
+                onChange={(e) => {
+                  setNote(e.target.value);
+                  edit();
+                }}
+                aria-invalid={Boolean(errors.note)}
+                aria-describedby={describedBy(`${id}-note`, errors.note, true)}
+              />
+            </Field>
+
+            <fieldset className="flex flex-col gap-3">
+              <legend className="mb-1 text-sm font-medium">Người giới thiệu (không bắt buộc)</legend>
+              <p className="-mt-1 text-xs text-muted-foreground">Tin chào sẽ nhắc “chị Lan giới thiệu…”.</p>
+              <div className="grid gap-3 @lg:grid-cols-2">
+                <Field id={`${id}-ref-name`} label="Tên" error={errors.referrerName}>
+                  <Input
+                    id={`${id}-ref-name`}
+                    value={referrerName}
+                    maxLength={100}
+                    disabled={busy}
+                    autoComplete="off"
+                    placeholder="Chị Lan"
+                    onChange={(e) => {
+                      setReferrerName(e.target.value);
+                      edit();
+                    }}
+                    aria-invalid={Boolean(errors.referrerName)}
+                    aria-describedby={describedBy(`${id}-ref-name`, errors.referrerName)}
+                    className="h-11 bg-card sm:h-10"
+                  />
+                </Field>
+                <Field id={`${id}-ref-phone`} label="Số điện thoại" error={errors.referrerPhone}>
+                  <Input
+                    id={`${id}-ref-phone`}
+                    value={referrerPhone}
+                    maxLength={20}
+                    inputMode="tel"
+                    disabled={busy}
+                    autoComplete="off"
+                    onChange={(e) => {
+                      setReferrerPhone(e.target.value);
+                      edit();
+                    }}
+                    aria-invalid={Boolean(errors.referrerPhone)}
+                    aria-describedby={describedBy(`${id}-ref-phone`, errors.referrerPhone, true)}
+                    className="h-11 bg-card tabular-nums sm:h-10"
+                  />
+                </Field>
+              </div>
+            </fieldset>
           </div>
+        </div>
 
-          <Field
-            id={`${id}-note`}
-            label="Ghi chú cho AI (không bắt buộc)"
-            hint="Nhu cầu chung của cả đợt, ví dụ “quan tâm liệu trình giảm mỡ bụng”. Bot dùng để hỏi thăm đúng nhu cầu."
-            error={errors.note}
-          >
-            <Textarea
-              id={`${id}-note`}
-              value={note}
-              rows={2}
-              maxLength={500}
-              disabled={busy}
-              onChange={(e) => {
-                setNote(e.target.value);
-                edit();
-              }}
-              aria-invalid={Boolean(errors.note)}
-              aria-describedby={describedBy(`${id}-note`, errors.note, true)}
-            />
-          </Field>
-
-          <fieldset className="flex flex-col gap-3">
-            <legend className="mb-1 text-sm font-medium">Người giới thiệu (không bắt buộc)</legend>
-            <p className="-mt-1 text-sm text-muted-foreground">Có tên thì tin chào nhắc “chị Lan giới thiệu chị…”, khách dễ tin hơn.</p>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field id={`${id}-ref-name`} label="Tên" error={errors.referrerName}>
-                <Input
-                  id={`${id}-ref-name`}
-                  value={referrerName}
-                  maxLength={100}
-                  disabled={busy}
-                  autoComplete="off"
-                  placeholder="Chị Lan"
-                  onChange={(e) => {
-                    setReferrerName(e.target.value);
-                    edit();
-                  }}
-                  aria-invalid={Boolean(errors.referrerName)}
-                  aria-describedby={describedBy(`${id}-ref-name`, errors.referrerName)}
-                  className="h-11 bg-card sm:h-10"
-                />
-              </Field>
-              <Field id={`${id}-ref-phone`} label="Số điện thoại" hint="Trùng số khách đang có thì Remi ghi nhận người giới thiệu." error={errors.referrerPhone}>
-                <Input
-                  id={`${id}-ref-phone`}
-                  value={referrerPhone}
-                  maxLength={20}
-                  inputMode="tel"
-                  disabled={busy}
-                  autoComplete="off"
-                  onChange={(e) => {
-                    setReferrerPhone(e.target.value);
-                    edit();
-                  }}
-                  aria-invalid={Boolean(errors.referrerPhone)}
-                  aria-describedby={describedBy(`${id}-ref-phone`, errors.referrerPhone, true)}
-                  className="h-11 bg-card tabular-nums sm:h-10"
-                />
-              </Field>
-            </div>
-          </fieldset>
-
-          <div className="flex flex-col gap-1.5">
+        {/* Chân bàn soạn: xác nhận nguồn số (bắt buộc, pháp lý) + nút chính cùng một hàng. */}
+        <div className="flex flex-col gap-3 border-t pt-5 @2xl:flex-row @2xl:items-start @2xl:gap-5">
+          <div className="flex min-w-0 flex-1 flex-col gap-1.5">
             <label
               htmlFor={`${id}-attest`}
               className={cn(
@@ -446,40 +469,51 @@ export function AddPhones({
                 {errors.attested}
               </p>
             ) : (
-              <p className="text-xs text-muted-foreground">Bắt buộc. Remi ghi lại ai xác nhận và lúc nào.</p>
+              <p className="text-xs text-muted-foreground">Bắt buộc, Remi ghi lại người xác nhận.</p>
             )}
           </div>
-
-          <div className="flex flex-wrap items-center gap-3">
-            <Button type="submit" disabled={!canSubmit} className="h-11 px-5 sm:h-10">
-              {busy ? <LoaderCircle className="animate-spin motion-reduce:animate-none" aria-hidden /> : <Send aria-hidden />}
-              {busy ? "Đang gửi..." : "Bắt đầu chăm sóc"}
-            </Button>
-            {!attested && canPreview && <span className="text-sm text-muted-foreground">Tích ô xác nhận để bắt đầu.</span>}
-          </div>
-        </form>
-      </div>
-
-      <div className="flex flex-col gap-4 lg:sticky lg:top-4">
-        <div className="hidden lg:block">{previewPanel("card")}</div>
-        <aside aria-labelledby={`${id}-next`} className="flex flex-col gap-3 rounded-2xl bg-tint-sky p-4 text-foreground md:p-5">
-          <h2 id={`${id}-next`} className="text-sm font-semibold">
-            Sau khi bấm, bot làm gì
-          </h2>
-          <ol className="flex flex-col gap-2.5">
-            {nextSteps.map((step, i) => (
-              <li key={step} className="flex items-start gap-2.5 text-sm">
-                <span className="tabular flex size-6 shrink-0 items-center justify-center rounded-full bg-foreground text-xs font-bold text-background" aria-hidden>
-                  {i + 1}
-                </span>
-                <span className="pt-0.5 text-pretty">{step}</span>
-              </li>
-            ))}
-          </ol>
-          <p className="text-xs text-pretty text-foreground/75">Chạy dần mỗi ngày theo nhịp gửi của từng nick, trong giờ được nhắn, để nick không bị Zalo khóa.</p>
-        </aside>
-      </div>
+          <Button
+            type="submit"
+            disabled={!canSubmit}
+            title={!attested && canPreview ? "Tích ô xác nhận để bắt đầu." : undefined}
+            className="h-11 shrink-0 px-5 @2xl:mt-1.5"
+          >
+            {busy ? <LoaderCircle className="animate-spin motion-reduce:animate-none" aria-hidden /> : <Send aria-hidden />}
+            {busy ? "Đang gửi..." : "Bắt đầu chăm sóc"}
+          </Button>
+        </div>
+      </form>
     </div>
+  );
+}
+
+/**
+ * Dải "Bot sẽ làm gì": kính xanh trời, 4 bước. Thẻ đủ rộng → các bước chạy ngang nối bằng một đường (như hành trình của robot
+ * trong văn phòng); hẹp → xếp dọc, đường nối dọc.
+ */
+function BotSteps({ id, glass }: { id: string; glass: boolean }) {
+  return (
+    <section
+      aria-labelledby={id}
+      className={cn("flex flex-col gap-3 rounded-[18px] p-4 text-foreground @3xl:px-5", glass ? "glass-tint [--glass-tint:var(--tint-sky)]" : "bg-tint-sky")}
+    >
+      <h3 id={id} className="text-sm font-semibold">
+        Bot sẽ làm gì
+      </h3>
+      <ol className="relative grid gap-2.5 before:absolute before:top-3 before:bottom-3 before:left-[11px] before:w-px before:bg-foreground/15 @3xl:grid-cols-4 @3xl:gap-4 @3xl:before:hidden">
+        {nextSteps.map((step, i) => (
+          <li
+            key={step}
+            className="relative flex items-start gap-2.5 text-[13px] leading-snug @3xl:flex-col @3xl:gap-2 @3xl:after:absolute @3xl:after:top-3 @3xl:after:right-[-0.5rem] @3xl:after:left-8 @3xl:after:h-px @3xl:after:bg-foreground/15 @3xl:last:after:hidden"
+          >
+            <span className="tabular relative flex size-6 shrink-0 items-center justify-center rounded-full bg-foreground text-[11px] font-bold text-background" aria-hidden>
+              {i + 1}
+            </span>
+            <span className="pt-[3px] text-pretty @3xl:pt-0">{step}</span>
+          </li>
+        ))}
+      </ol>
+    </section>
   );
 }
 
@@ -523,12 +557,11 @@ function ModeCard({
 }
 
 /**
- * Khung "Xem trước": bao nhiêu số hợp lệ, bỏ qua bao nhiêu (vì sao), mỗi nick nhận bao nhiêu và bao lâu xong. Số từ BE (dryRun);
- * đang tính lại thì giữ số cũ mờ đi để khung không nhảy.
+ * Khung "Xem trước" ngay dưới ô dán: bao nhiêu số hợp lệ, bỏ qua bao nhiêu (vì sao), mỗi nick nhận bao nhiêu và bao lâu xong.
+ * Số từ BE (dryRun); đang tính lại thì giữ số cũ mờ đi để khung không nhảy. Ô màu nhạt (không phải thẻ lồng thẻ).
  */
 function PreviewPanel({
   id,
-  variant,
   show,
   pending,
   preview,
@@ -536,8 +569,6 @@ function PreviewPanel({
   nameOf,
 }: {
   id: string;
-  /** inline = khung trong form; card = thẻ riêng ở cột phải. */
-  variant: "inline" | "card";
   show: boolean;
   pending: boolean;
   preview: Preview | null;
@@ -546,14 +577,9 @@ function PreviewPanel({
 }) {
   if (!show) {
     return (
-      <p
-        className={cn(
-          "flex items-center gap-2 border border-dashed px-3 py-3 text-sm text-pretty text-muted-foreground",
-          variant === "card" ? "rounded-2xl p-4" : "rounded-xl",
-        )}
-      >
+      <p className="flex items-center gap-2 rounded-2xl border border-dashed px-4 py-3.5 text-sm text-pretty text-muted-foreground">
         <Eye className="size-4 shrink-0" aria-hidden />
-        Dán số vào ô trên để xem trước: bao nhiêu số hợp lệ và mỗi nick nhận bao nhiêu người.
+        Dán số để xem trước mỗi nick nhận bao nhiêu người.
       </p>
     );
   }
@@ -566,7 +592,7 @@ function PreviewPanel({
     <section
       aria-labelledby={`${id}-title`}
       aria-busy={pending}
-      className={cn("flex flex-col gap-3", variant === "card" ? "surface rounded-2xl p-4 md:p-5" : "rounded-xl border bg-muted/30 p-3 sm:p-4")}
+      className="flex flex-col gap-3 rounded-2xl bg-muted/50 p-4"
     >
       <div className="flex items-center justify-between gap-3">
         <h3 id={`${id}-title`} className="flex items-center gap-2 text-sm font-semibold">
@@ -588,7 +614,7 @@ function PreviewPanel({
         </p>
       )}
 
-      {!data && !preview?.problem && <div className="skeleton h-16 rounded-lg" aria-hidden />}
+      {!data && !preview?.problem && <div className="skeleton h-10 rounded-lg" aria-hidden />}
 
       {data && (
         <div className={cn("flex flex-col gap-3 transition-opacity", pending && "opacity-50")} aria-live="polite">
@@ -665,7 +691,7 @@ function BatchResult({
         {/* Khớp ZaloPersonal:GreetingGap*Seconds ở BE (mặc định 3–8 phút, chủ dự án chốt 2026-12-12). */}
         {result.accepted > 0 && (
           <p className="text-muted-foreground">
-            Bot chào từng người, mỗi nick cách nhau 3–8 phút cho giống người thật, nên đợt nhiều số cần vài giờ mới chào hết.
+            Mỗi nick chào cách nhau 3–8 phút cho giống người thật, đợt nhiều số cần vài giờ.
           </p>
         )}
         {groups.length > 0 && (
