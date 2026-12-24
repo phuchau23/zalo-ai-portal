@@ -159,11 +159,19 @@ export function Sidebar({ me, groups, settings, pathname, counts, busy, collapse
           <NavLabelEditor groups={groups} settings={settings} onClose={() => setEditing(false)} />
         ) : (
           <>
-            {/* Thanh cuộn của menu chỉ hiện khi rê chuột vào (Windows vẽ cả mũi tên lên/xuống, để thường trực trông rối). */}
+            {/* Thanh cuộn của menu chỉ hiện khi rê chuột vào hoặc đang đi bằng phím Tab (Windows vẽ cả mũi tên lên/xuống, để thường
+                trực trông rối). Không dùng focus-within: bấm chuột vào một mục thì mục đó giữ focus → thanh cuộn hiện mãi. Thu gọn (dải
+                biểu tượng hẹp): ẩn hẳn thanh cuộn, vẫn lăn chuột được, đáy mờ dần báo còn mục bên dưới; rê vào thì menu mở rộng và thanh
+                cuộn hiện như trên. */}
             <nav
               ref={navRef}
               aria-label="Menu chính"
-              className="relative flex flex-1 flex-col gap-3 overflow-x-hidden overflow-y-auto px-3 pt-3 pb-3 [scrollbar-width:thin] [scrollbar-color:transparent_transparent] hover:[scrollbar-color:color-mix(in_oklch,var(--foreground)_18%,transparent)_transparent] focus-within:[scrollbar-color:color-mix(in_oklch,var(--foreground)_18%,transparent)_transparent]"
+              className={cn(
+                "relative flex flex-1 flex-col gap-3 overflow-x-hidden overflow-y-auto px-3 pt-3 pb-3",
+                open
+                  ? "[scrollbar-width:thin] [scrollbar-color:transparent_transparent] hover:[scrollbar-color:color-mix(in_oklch,var(--foreground)_18%,transparent)_transparent] has-[:focus-visible]:[scrollbar-color:color-mix(in_oklch,var(--foreground)_18%,transparent)_transparent]"
+                  : "[mask-image:linear-gradient(to_bottom,#000_calc(100%-16px),transparent)] [scrollbar-width:none]",
+              )}
             >
               {groups.map((group) => (
                 <div key={group.id} className="flex flex-col gap-0.5">
