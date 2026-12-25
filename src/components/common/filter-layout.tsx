@@ -9,7 +9,7 @@ import { IconTile } from "./icon-tile";
  * 17.5rem — 2026-11-06 bỏ tỷ lệ 3/7 vì bảng bị cắt cột ở màn 1440px),
  * khung nội dung lớn bên phải. Màn hẹp: bộ lọc nằm trên, nội dung bên dưới.
  * Trong cột bộ lọc: các `FilterSection` xếp dọc (ô tìm, khoảng ngày, `FilterPills variant="list"`, ô chọn...).
- * `onReset` (khi có lọc đang bật) hiện nút "Xóa lọc".
+ * `onReset` (khi có lọc đang bật) hiện nút "Xóa lọc". `asideClassName`: chỉnh cột bộ lọc (vd chỗ dính khi trang có thanh nổi phía trên).
  */
 export function FilterLayout({
   filters,
@@ -17,6 +17,7 @@ export function FilterLayout({
   onReset,
   footer,
   className,
+  asideClassName,
 }: {
   filters: ReactNode;
   children: ReactNode;
@@ -24,10 +25,11 @@ export function FilterLayout({
   /** Phần dưới cùng của cột bộ lọc (ví dụ nút Nhập/Xuất Excel). */
   footer?: ReactNode;
   className?: string;
+  asideClassName?: string;
 }) {
   return (
     <div className={cn("grid items-start gap-5 lg:grid-cols-[minmax(14rem,17.5rem)_minmax(0,1fr)] lg:gap-6", className)}>
-      <aside aria-label="Bộ lọc" className="surface flex min-w-0 flex-col gap-5 rounded-2xl p-4 lg:sticky lg:top-4 lg:p-5">
+      <aside aria-label="Bộ lọc" className={cn("surface flex min-w-0 flex-col gap-5 rounded-2xl p-4 lg:sticky lg:top-4 lg:p-5", asideClassName)}>
         <div className="flex items-center gap-2">
           <IconTile icon={SlidersHorizontal} size="sm" className="size-7" />
           <h2 className="flex-1 text-sm font-semibold">Bộ lọc</h2>

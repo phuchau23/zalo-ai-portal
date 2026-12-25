@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowRightLeft, CalendarClock, CircleCheck, CircleStop, CircleX, ListChecks, LoaderCircle, SearchX, UserPlus, Users, X } from "lucide-react";
+import { ArrowRightLeft, CalendarClock, CircleCheck, CircleStop, CircleX, ListChecks, LoaderCircle, RotateCcw, SearchX, UserPlus, Users, X } from "lucide-react";
 import { FilterLayout, FilterSection } from "@/components/common/filter-layout";
 import { FilterPills } from "@/components/common/filter-pills";
 import { LeadStatusBadge } from "@/components/common/lead-status-badge";
@@ -64,28 +64,38 @@ function StateBadge({ state }: { state: string }) {
  * trạng thái, tầng tiềm năng, lịch hẹn, việc gần nhất. Lọc theo trạng thái / nick / nhân viên / đợt dán (lọc ở BE).
  * Bấm một dòng → hội thoại trong Hộp thư (chưa có hội thoại → hồ sơ khách). Chọn nhiều → đổi nhân viên phụ trách / chuyển sang nick
  * khác (chỉ người đang chờ lượt — BE chặn, để khách không thấy hai nick lạ cùng nhắn) / dừng chăm sóc.
- * `scopeNickId` (trang chi tiết nick): chỉ người của nick đó, ẩn bộ lọc nick.
+ * `scopeNickId` (trang chi tiết nick): chỉ người của nick đó, ẩn bộ lọc nick. `initialState` / `initialNickId`: bộ lọc mở sẵn
+ * (văn phòng: "Xem tất cả" ở một quầy, "Xem người đang chăm sóc" của một nick); đổi thì trang gắn lại bảng bằng `key`.
+ * Bộ lọc trạng thái chỉ liệt kê trạng thái đang có người (cùng "Tất cả" và trạng thái đang chọn) cho gọn.
+ * `embedded`: nằm trong thẻ lớn của văn phòng (máy tính) — bộ lọc thành một hàng viên trên đầu, bảng không khung riêng. Ngoài
+ * văn phòng (trang chi tiết nick, điện thoại): cột bộ lọc như mọi trang danh sách. Bảng hay danh sách chọn theo bề rộng khung.
  */
 export function TargetsBoard({
   version,
   initialBatchId,
+  initialState = null,
+  initialNickId = null,
   nicks,
   members,
   onChanged,
   onAdd,
   scopeNickId = null,
+  embedded = false,
 }: {
   version: number;
   initialBatchId: string | null;
+  initialState?: string | null;
+  initialNickId?: string | null;
   nicks: { id: string; name: string }[];
   members: TenantMember[];
   onChanged: () => void;
   onAdd: () => void;
   scopeNickId?: string | null;
+  embedded?: boolean;
 }) {
   const now = useNow();
-  const [state, setState] = useState<string>(all);
-  const [nick, setNick] = useState(all);
+  const [state, setState] = useState<string>(initialState ?? all);
+  const [nick, setNick] = useState(initialNickId ?? all);
   const [staff, setStaff] = useState(all);
   const [batch, setBatch] = useState(initialBatchId ?? all);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -209,85 +219,56 @@ export function TargetsBoard({
   const allChecked = (rows?.length ?? 0) > 0 && visibleSelected.length === rows?.length;
   const someChecked = visibleSelected.length > 0 && !allChecked;
 
-  return (
-    <FilterLayout
-      onReset={filtered ? resetFilters : undefined}
-      filters={
-        <>
-          <FilterSection label="Trạng thái">
-            <FilterPills
-              label="Lọc theo trạng thái"
-              variant="list"
-              value={state}
-              onChange={(v) => changeFilter(() => setState(v))}
-              options={[
-                { value: all, label: "Tất cả", count: scope.length, icon: Users, tone: "primary" },
-                ...outreachStates.map((s) => ({
-                  value: s.value as string,
-                  label: s.label,
-                  count: counts[s.value] ?? 0,
-                  alert: s.value === "nozalo" || s.value === "noreply",
-                  icon: stateIcons[s.value],
-                  tone: s.tone,
-                })),
-              ]}
-            />
-          </FilterSection>
+  const statusOptions = [
+    { value: all, label: "Tất cả", count: scope.length, icon: Users, tone: "primary" as const },
+    ...outreachStates
+      .filter((s) => (counts[s.value] ?? 0) > 0 || s.value === state)
+      .map((s) => ({
+        value: s.value as string,
+        label: s.label,
+        count: counts[s.value] ?? 0,
+        alert: s.value === "nozalo" || s.value === "noreply",
+        icon: stateIcons[s.value],
+        tone: s.tone,
+      })),
+  ];
 
-          {showNick && (
-            <FilterSection label="Nick" htmlFor="zc-filter-nick">
-              <Select value={nick} onValueChange={(v) => changeFilter(() => setNick(v))}>
-                <SelectTrigger id="zc-filter-nick" className="h-11 w-full rounded-xl sm:h-10">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={all}>Mọi nick</SelectItem>
-                  {nicks.map((n) => (
-                    <SelectItem key={n.id} value={n.id}>
-                      {n.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </FilterSection>
-          )}
+  // Ba ô chọn lọc (nick / nhân viên / đợt): cột bộ lọc → ô rộng có nhãn; hàng lọc trong thẻ văn phòng → viên gọn, nhãn đọc bằng aria-label.
+  const selects: { id: string; label: string; value: string; set: (v: string) => void; allLabel: string; options: { value: string; label: string }[]; show: boolean }[] = [
+    { id: "zc-filter-nick", label: "Nick", value: nick, set: setNick, allLabel: "Mọi nick", options: nicks.map((n) => ({ value: n.id, label: n.name })), show: showNick },
+    {
+      id: "zc-filter-staff",
+      label: "Nhân viên phụ trách",
+      value: staff,
+      set: setStaff,
+      allLabel: "Mọi nhân viên",
+      options: members.map((m) => ({ value: m.userId, label: m.name })),
+      show: true,
+    },
+    { id: "zc-filter-batch", label: "Đợt dán", value: batch, set: setBatch, allLabel: "Mọi đợt", options: batches.map((b) => ({ value: b.id, label: b.label })), show: batches.length > 0 },
+  ];
+  const selectFor = (f: (typeof selects)[number], compact: boolean) => (
+    <Select value={f.value} onValueChange={(v) => changeFilter(() => f.set(v))}>
+      <SelectTrigger
+        id={f.id}
+        aria-label={compact ? `Lọc theo ${f.label.toLowerCase()}` : undefined}
+        className={compact ? "h-11 w-auto max-w-60 rounded-full sm:h-9" : "h-11 w-full rounded-xl sm:h-10"}
+      >
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value={all}>{f.allLabel}</SelectItem>
+        {f.options.map((o) => (
+          <SelectItem key={o.value} value={o.value}>
+            {o.label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
 
-          <FilterSection label="Nhân viên phụ trách" htmlFor="zc-filter-staff">
-            <Select value={staff} onValueChange={(v) => changeFilter(() => setStaff(v))}>
-              <SelectTrigger id="zc-filter-staff" className="h-11 w-full rounded-xl sm:h-10">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={all}>Mọi nhân viên</SelectItem>
-                {members.map((m) => (
-                  <SelectItem key={m.userId} value={m.userId}>
-                    {m.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </FilterSection>
-
-          {batches.length > 0 && (
-            <FilterSection label="Đợt dán" htmlFor="zc-filter-batch">
-              <Select value={batch} onValueChange={(v) => changeFilter(() => setBatch(v))}>
-                <SelectTrigger id="zc-filter-batch" className="h-11 w-full rounded-xl sm:h-10">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={all}>Mọi đợt</SelectItem>
-                  {batches.map((b) => (
-                    <SelectItem key={b.id} value={b.id}>
-                      {b.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </FilterSection>
-          )}
-        </>
-      }
-    >
+  const body = (
+    <>
       {flash && (
         <Alert variant="success" role="status">
           <CircleCheck aria-hidden />
@@ -302,7 +283,11 @@ export function TargetsBoard({
       )}
 
       {visibleSelected.length > 0 && (
-        <div className="surface flex flex-col gap-3 rounded-2xl p-3 sm:flex-row sm:flex-wrap sm:items-center" role="region" aria-label="Thao tác với người đã chọn">
+        <div
+          className={cn("flex flex-col gap-3 rounded-2xl p-3 sm:flex-row sm:flex-wrap sm:items-center", embedded ? "bg-muted/60" : "surface")}
+          role="region"
+          aria-label="Thao tác với người đã chọn"
+        >
           <div className="flex items-center justify-between gap-2 sm:justify-start">
             <span className="text-sm font-semibold whitespace-nowrap">
               Đã chọn <span className="tabular">{visibleSelected.length}</span> người
@@ -316,9 +301,7 @@ export function TargetsBoard({
             <Select
               value=""
               disabled={busy || members.length === 0}
-              onValueChange={(userId) =>
-                void update({ assignedUserId: userId, stop: false }, { kind: "assign", staffName: staffName(userId) })
-              }
+              onValueChange={(userId) => void update({ assignedUserId: userId, stop: false }, { kind: "assign", staffName: staffName(userId) })}
             >
               <SelectTrigger aria-label="Đổi nhân viên phụ trách" className="h-11 w-full rounded-full sm:h-9 sm:w-56">
                 <SelectValue placeholder="Đổi nhân viên phụ trách" />
@@ -370,8 +353,7 @@ export function TargetsBoard({
           </div>
           {moveTargets.length > 0 && (
             <p id="zc-move-hint" className="text-xs text-muted-foreground sm:basis-full">
-              Chuyển nick: chỉ người đang chờ lượt được chuyển (đang chọn <span className="tabular font-semibold text-foreground">{queuedSelected}</span>{" "}
-              người chờ lượt). Người nick cũ đã mời hoặc nhắn giữ nick cũ, để khách không thấy hai nick lạ cùng nhắn.
+              Chỉ người đang chờ lượt chuyển được nick (đang chọn <span className="tabular font-semibold text-foreground">{queuedSelected}</span>).
             </p>
           )}
         </div>
@@ -384,11 +366,7 @@ export function TargetsBoard({
         <EmptyState
           icon={filtered ? SearchX : ListChecks}
           title={filtered ? "Không có ai khớp bộ lọc" : "Chưa có ai trong danh sách chăm sóc"}
-          description={
-            filtered
-              ? "Thử bỏ bớt bộ lọc."
-              : "Dán số điện thoại ở tab Thêm số. Bot sẽ tìm Zalo, chào hỏi xin phép và cập nhật từng người ở đây."
-          }
+          description={filtered ? "Thử bỏ bớt bộ lọc." : "Dán số ở tab Thêm số, bot sẽ tìm Zalo và chào hỏi."}
         >
           {filtered ? (
             <Button variant="outline" onClick={resetFilters}>
@@ -405,13 +383,13 @@ export function TargetsBoard({
 
       {rows && rows.length > 0 && (
         <>
-          {/* Điện thoại, máy tính bảng: dạng thẻ */}
-          <div className="flex flex-col gap-2 min-[1400px]:hidden">
+          {/* Khung hẹp (theo bề rộng thật của khung, không theo màn hình): mỗi người một dòng, ngăn bằng vạch mảnh — không thẻ lồng thẻ. */}
+          <div className="flex flex-col gap-1 @[50rem]:hidden">
             <label className="flex min-h-11 w-fit cursor-pointer items-center gap-2.5 px-1 text-sm text-muted-foreground">
               <Checkbox checked={allChecked ? true : someChecked ? "indeterminate" : false} onCheckedChange={(v) => toggleAll(v === true)} />
               Chọn tất cả ({rows.length})
             </label>
-            <ul className="flex flex-col gap-2" aria-label="Người đang chăm sóc">
+            <ul className={cn("flex flex-col divide-y divide-border/70", !embedded && "surface rounded-2xl px-2")} aria-label="Người đang chăm sóc">
               {rows.map((t) => {
                 const activity = lastActivity(t);
                 const name = targetName(t);
@@ -419,10 +397,7 @@ export function TargetsBoard({
                 return (
                   <li
                     key={t.id}
-                    className={cn(
-                      "relative flex items-start gap-3 rounded-2xl border bg-card p-3 shadow-card transition-colors hover:bg-muted/40",
-                      selected.has(t.id) && "border-primary/30 bg-primary/[0.03]",
-                    )}
+                    className={cn("relative flex items-start gap-3 rounded-xl px-1 py-3 transition-colors hover:bg-muted/40", selected.has(t.id) && "bg-primary/[0.03]")}
                   >
                     <span className="relative z-10 flex size-11 shrink-0 items-center justify-center sm:size-8">
                       <Checkbox checked={selected.has(t.id)} onCheckedChange={(v) => toggle(t.id, v === true)} aria-label={`Chọn ${name}`} />
@@ -432,7 +407,7 @@ export function TargetsBoard({
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                         <Link
                           href={targetHref(t)}
-                          className="truncate rounded-sm font-semibold after:absolute after:inset-0 after:rounded-2xl focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+                          className="truncate rounded-sm font-semibold after:absolute after:inset-0 after:rounded-xl focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
                         >
                           {name}
                         </Link>
@@ -459,20 +434,17 @@ export function TargetsBoard({
             </ul>
           </div>
 
-          {/* Màn rộng (≥1400px, cạnh cột bộ lọc): dạng bảng 5 cột; hẹp hơn thì bảng bị cắt nên dùng thẻ */}
-          <div className="hidden overflow-hidden rounded-2xl border bg-card shadow-card min-[1400px]:block">
+          {/* Khung rộng (≥ 50rem): bảng 6 cột, bước và tầng tiềm năng mỗi thứ một cột để mắt dò theo cột. */}
+          <div className={cn("hidden @[50rem]:block", !embedded && "overflow-hidden rounded-2xl border bg-card shadow-card")}>
             <Table>
               <TableHeader>
                 <TableRow>
                   <TableHead className="w-10">
-                    <Checkbox
-                      checked={allChecked ? true : someChecked ? "indeterminate" : false}
-                      onCheckedChange={(v) => toggleAll(v === true)}
-                      aria-label="Chọn tất cả"
-                    />
+                    <Checkbox checked={allChecked ? true : someChecked ? "indeterminate" : false} onCheckedChange={(v) => toggleAll(v === true)} aria-label="Chọn tất cả" />
                   </TableHead>
                   <TableHead>Khách</TableHead>
-                  <TableHead>Trạng thái</TableHead>
+                  <TableHead>Bước</TableHead>
+                  <TableHead>Tiềm năng</TableHead>
                   <TableHead>{showNick ? "Phụ trách · nick" : "Phụ trách"}</TableHead>
                   <TableHead className="text-right">Gần nhất</TableHead>
                 </TableRow>
@@ -486,7 +458,7 @@ export function TargetsBoard({
                       <TableCell className="relative z-10">
                         <Checkbox checked={selected.has(t.id)} onCheckedChange={(v) => toggle(t.id, v === true)} aria-label={`Chọn ${name}`} />
                       </TableCell>
-                      <TableCell className="max-w-60">
+                      <TableCell className="max-w-64">
                         <div className="flex items-center gap-3">
                           <PersonAvatar name={name} size="sm" />
                           <div className="flex min-w-0 flex-col">
@@ -503,12 +475,12 @@ export function TargetsBoard({
                         </div>
                       </TableCell>
                       <TableCell>
-                        <div className="flex flex-col items-start gap-1">
-                          <StateBadge state={t.state} />
-                          <LeadStatusBadge status={t.leadStatus} size="sm" />
-                        </div>
+                        <StateBadge state={t.state} />
                       </TableCell>
-                      <TableCell className="max-w-44 text-sm">
+                      <TableCell>
+                        <LeadStatusBadge status={t.leadStatus} size="sm" />
+                      </TableCell>
+                      <TableCell className="max-w-52 text-sm">
                         <span className="block truncate">{staffName(t.assignedUserId)}</span>
                         {showNick && <span className="block truncate text-xs text-muted-foreground">{nickName(t.connectionId)}</span>}
                       </TableCell>
@@ -529,9 +501,7 @@ export function TargetsBoard({
             </Table>
           </div>
 
-          {rows.length >= maxRows && (
-            <p className="text-sm text-muted-foreground">Đang hiện {maxRows} người cập nhật gần nhất. Dùng bộ lọc để thu hẹp.</p>
-          )}
+          {rows.length >= maxRows && <p className="text-sm text-muted-foreground">Đang hiện {maxRows} người cập nhật gần nhất. Dùng bộ lọc để thu hẹp.</p>}
         </>
       )}
 
@@ -558,6 +528,56 @@ export function TargetsBoard({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+    </>
+  );
+
+  // Trong thẻ văn phòng: thẻ đã là khung — bộ lọc thành một hàng trên đầu, bảng dùng hết bề ngang (không cột lọc, không thẻ lồng thẻ).
+  if (embedded) {
+    return (
+      <div className="@container flex flex-col gap-4">
+        <div className="flex flex-col gap-3 @4xl:flex-row @4xl:items-center @4xl:justify-between">
+          <FilterPills
+            label="Lọc theo trạng thái"
+            value={state}
+            onChange={(v) => changeFilter(() => setState(v))}
+            options={statusOptions.map((o) => ({ value: o.value, label: o.label, count: o.count, alert: "alert" in o ? o.alert : false }))}
+          />
+          <div className="flex flex-wrap items-center gap-2">
+            {selects.filter((f) => f.show).map((f) => (
+              <span key={f.id}>{selectFor(f, true)}</span>
+            ))}
+            {filtered && (
+              <Button variant="ghost" size="sm" className="h-11 text-muted-foreground sm:h-9" onClick={resetFilters}>
+                <RotateCcw aria-hidden />
+                Xóa lọc
+              </Button>
+            )}
+          </div>
+        </div>
+        {body}
+      </div>
+    );
+  }
+
+  return (
+    <FilterLayout
+      onReset={filtered ? resetFilters : undefined}
+      filters={
+        <>
+          <FilterSection label="Trạng thái">
+            <FilterPills label="Lọc theo trạng thái" variant="list" value={state} onChange={(v) => changeFilter(() => setState(v))} options={statusOptions} />
+          </FilterSection>
+          {selects
+            .filter((f) => f.show)
+            .map((f) => (
+              <FilterSection key={f.id} label={f.label} htmlFor={f.id}>
+                {selectFor(f, false)}
+              </FilterSection>
+            ))}
+        </>
+      }
+    >
+      <div className="@container flex flex-col gap-4">{body}</div>
     </FilterLayout>
   );
 }
